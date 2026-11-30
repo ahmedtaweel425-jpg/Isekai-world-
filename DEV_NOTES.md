@@ -14,7 +14,7 @@ Read this first. It explains how the game is put together, how to test and deplo
 - **The PC edition is very slow in headless (no GPU).** Use `setDefaultTimeout(240000)` and trigger clicks through `page.evaluate(() => el.click())`.
 - Start flow: `[data-t=setup]` → (optional `.ws-card[data-k=creative]`) → `[data-go]` → wait for `game.mode === 'creator'` → `[data-act=confirm]`.
 - `window.game` exposes everything: `game.expansion.*`, `game.player`, `game.ui`, and so on.
-- Check draw calls with `game.renderer.renderer.info.render.calls`. **Mobile Lite must stay under ~300.**
+- Check draw calls with `game.renderer.renderer.info.render.calls`. **Mobile Lite must stay under 250 while exploring.** Mobile Lite now caps neutral townsfolk + rival adventurers to the 3 nearest (`npcMax`, 0 during a nearby boss fight) and distance-culls small/medium MeshKit props (`propCull: [45, 80, 140]` m by size) in `Visuals.update`. Measured peak in the Aurelia plaza: ~235 (was ~365). Multi-boss fights with a full party still peak around ~360 (each character is ~18–20 draw calls).
 
 ## Architecture
 **Original core** (`main.js`, `World`, `Player`, `Landmarks`, `Kingdom`, `Guild`, `Bosses`, `Dungeon`…): 1.8 km map, 4 kingdoms plus the Frontier, 1,536 generated skills (`element:form:modifier`) plus `u_*` ultimates.
@@ -46,6 +46,8 @@ Read this first. It explains how the game is put together, how to test and deplo
 | `kingdom/Legion.js` | Legion siege battles (instanced armies, dragon riders, orders) |
 | `economy/Artifacts.js` | 50 artifacts F–SSS, sources, effects, vault (L) |
 | `world/CombatFeel.js` | Skill clash QTE, boss shield gauges, siege deploys to War Plains |
+| `story/HeroineData.js` | Expansion 4 data: 8 heroines + Celestia (looks, surface/secret persona, 4 story stages, dark boss), Four Gods, endgame reactions. `{hero}` = player name |
+| `story/Fates.js` | Expansion 4 system + `FateUI` (N / 💞): meters, familiarity matrix, banquets, yandere boss betrayals, Demon King / Dragon Lord / Four Gods / Celestia routes, epilogue, Chrono Regression anchors, Anime Episode Log |
 
 ### Hook points (minimal edits in core files)
 - `Player.onDeath` → `game.expansion.onPlayerDeath()` (artifact revive, then Chrono Regression).
@@ -54,6 +56,9 @@ Read this first. It explains how the game is put together, how to test and deplo
 - `Companions.Party` constructor re-registers recruited heroes from `party.d.heroes`.
 - `InventoryUI.prices` adds `residents.discount()`.
 - `HUD.drawMinimap` uses `planet.mapInfo` plus `residents.targets()`. The other systems chain onto `targets`.
+- Expansion 4 (`Fates`) wraps: `dialog.npc` (Netheris ruler → Demon King confrontation), `realms.dragonLordDialog`, `player.recalc` (absorbed cores), `menu.open` (adds the 💞 button), `residents.targets` (📍 Track). Heroine recruits use `party.d.heroes` with keys `hr_<name>`. Corrupted heroines/gods are `ENEMY_TYPES['hb_*' / 'god_*']` spawned as `worldBoss` with `e.fateTag`.
+- Fate state: `state.expansion.fate` = core (`h`, `fam`, `pledged`, `route`, `flags`, `clock`) + `meta` (discovered, endings, episodes, anchors, loop). Regression restores the core from an anchor's JSON and keeps `meta`.
+- Name: `defaultProfile().name` is now "Summoned Hero"; `Fates.heroName()` treats an empty name or "Hero" as unset.
 
 ## Conventions
 - Write new features as **new modular files** hooked through Expansion. Don't rebuild the world.
@@ -65,11 +70,12 @@ Read this first. It explains how the game is put together, how to test and deplo
 ## What the user asked for and was told is still open
 - The 6-continent world is smaller than asked: the whole planet is about 5.6 km, not 6 km per continent.
 - Buildings can't be entered; you talk to people at the door.
-- The Dragon Lord fight is sealed until Lv 999 (dialogue and blessing only).
+- The Dragon Lord fight now opens at Lv 60 through the Expansion 4 fate dialogue (or by allying through Astrea).
+- Heroine boss fights use the humanoid boss rig (scaled-up dark recolour), not bespoke models. The Four Gods fight is staged near the player, not in the Pantheon.
 - Regional kingdoms have about 20–25 new city buildings each (the target was ~40).
 - Class skills reuse the skill library's VFX. Unique ones: archer arrows and magic circles.
 - Legion battles happen where the player stands (or on the War Plains when started in a town).
 - The user mentioned a "standalone white doorframe near Thorne Cottage", but it was never found.
 
 ## Request history (for context)
-1. Mobile HUD → 2. zero-to-hero start + visuals → Expansion 1 (world setup, styles, tiers, races, realms) → world rebuild (continents, ships, towns, residents, quests) → gables, throne hall, Dual Edition → living cities (wards, rivalry, lanterns, map) → Expansion 2 (classes, governance, legion, factions) → Expansion 3 (artifacts, clashes, shields, squad). **The user's 4th command is next.**
+1. Mobile HUD → 2. zero-to-hero start + visuals → Expansion 1 (world setup, styles, tiers, races, realms) → world rebuild (continents, ships, towns, residents, quests) → gables, throne hall, Dual Edition → living cities (wards, rivalry, lanterns, map) → Expansion 2 (classes, governance, legion, factions) → Expansion 3 (artifacts, clashes, shields, squad) → Expansion 4 (heroines, personas, familiarity matrix, yandere bosses, Demon King/Dragon Lord/Four Gods/Celestia routes, Tree of Fates, Chrono Regression, Anime Episode Log). **The user's 5th command is next.**

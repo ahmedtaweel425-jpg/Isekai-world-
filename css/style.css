@@ -452,3 +452,9 @@ body:not(.touch-mode).in-legion .boss-bar { top: 136px; }
 .boss-shield div { width: min(360px, 46vw); height: 8px; border-radius: 5px; background: rgba(0,0,0,.6); overflow: hidden; }
 .boss-shield i { display: block; height: 100%; background: linear-gradient(90deg, #60c0ff, #e0f8ff); }
 @media (max-height: 500px) { .boss-shield { top: 78px; } .cl-title { font-size: 18px; } .cl-btn { padding: 8px 18px; font-size: 14px; } }
+
+/* Expansion 4 — Heroines & Fates */
+.fate-bar { height: 12px; margin-bottom: 2px; }
+.fate-bar > span { font-size: 9px; line-height: 11px; }
+.fate-matrix { border-collapse: collapse; font-size: 11px; margin-top: 4px; }
+.fate-matrix th, .fate-matrix td { border: 1px solid rgba(255,255,255,.08); padding: 2px 4px; text-align: center; min-width: 22px; }

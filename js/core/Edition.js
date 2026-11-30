@@ -15,7 +15,7 @@ export const EDITIONS = {
     key: 'mobile', icon: '📱', name: 'Mobile Lite Edition',
     desc: 'Smooth 60 fps: no heavy shadows, Bloom or water reflections; fast anime rim lighting, 512 px mipmapped textures, tighter fog, 75% lighter foliage & NPC draw calls.',
     tier: 'adventurer', dprCap: 1.5,
-    overlay: { shadows: false, bloom: false, shafts: false, water: 1, texRes: 512, fogFar: 300, props: 0.3, grass: 650, sway: 0, outline: false, archOutline: false, charDist: 45, maxEnemies: 12, grassField: 0, terrainRes: 260 },
+    overlay: { shadows: false, bloom: false, shafts: false, water: 1, texRes: 512, fogFar: 300, props: 0.3, grass: 650, sway: 0, outline: false, archOutline: false, charDist: 42, npcMax: 3, propCull: [45, 80, 140], maxEnemies: 12, grassField: 0, terrainRes: 260 },
   },
 };
 const KEY = 'isekai-chronicles-settings-v1';

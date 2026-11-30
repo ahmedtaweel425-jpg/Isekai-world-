@@ -102,7 +102,7 @@ export class CharacterCreator {
     this.root.querySelectorAll('.swatch').forEach((s) => s.addEventListener('click', () => this.set(s.dataset.sw, s.dataset.c, true)));
     this.root.querySelectorAll('input[type=color]').forEach((c) => c.addEventListener('input', () => this.set(c.dataset.color, c.value)));
     const nm = this.root.querySelector('[data-name]');
-    nm.addEventListener('input', () => { this.p.name = nm.value || 'Hero'; this.game.player.name = this.p.name; this.updateInfo(); });
+    nm.addEventListener('input', () => { this.p.name = nm.value.trim() || 'Summoned Hero'; this.game.player.name = this.p.name; this.updateInfo(); });
     this.root.querySelector('[data-act=random]').addEventListener('click', () => this.randomize());
     this.root.querySelector('[data-act=confirm]').addEventListener('click', () => this.confirm());
     this.root.querySelector('[data-act=cancel]')?.addEventListener('click', () => this.game.ui.closeAll());

@@ -184,7 +184,28 @@ export class Visuals {
     sky.dome.scale.setScalar(Math.min(1, (far * 0.92) / 1500));
     // character draw distance on the lighter tiers (each character is ~20 draw calls)
     const cd = q.charDist || 0, pl = g.player;
-    if (cd || this._cd) { this._cd = cd; for (const e of g.world.entities) { if (e === pl || !e.rig?.root) continue; const v = !cd || e.pos.distanceToSquared(pl.pos) < cd * cd; if (e.rig.root.visible !== v) e.rig.root.visible = v; } }
+    if (cd || this._cd) {
+      this._cd = cd;
+      // Mobile Lite also caps how many neutral townsfolk are drawn at once (nearest first);
+      // rival adventurer parties count as townsfolk; enemies, bosses and party members are always shown.
+      const cap = q.npcMax || 0;
+      if (cap && (this._npcT = (this._npcT || 0) - 1) <= 0) {
+        this._npcT = 15;
+        const amb = (e) => e.team === 'neutral' || e.kind === 'rival';
+        const near = g.world.entities.filter((e) => amb(e) && e.rig?.root && e.pos.distanceToSquared(pl.pos) < cd * cd).sort((a, b) => a.pos.distanceToSquared(pl.pos) - b.pos.distanceToSquared(pl.pos));
+        // townsfolk clear the streets while a boss fights nearby (frees the budget for the battle)
+        const boss = g.world.entities.some((e) => e.isBoss && e.alive && e.team === 'enemy' && e.pos.distanceToSquared(pl.pos) < 6400);
+        this._npcShow = new Set(boss ? [] : near.slice(0, cap));
+      }
+      for (const e of g.world.entities) {
+        if (e === pl || !e.rig?.root) continue;
+        let v = !cd || e.pos.distanceToSquared(pl.pos) < cd * cd;
+        if (v && cap && (e.team === 'neutral' || e.kind === 'rival') && this._npcShow && !this._npcShow.has(e)) v = false;
+        if (e.rig.root.visible !== v) e.rig.root.visible = v;
+      }
+    }
+    // Mobile Lite: small and mid-sized props/buildings fade out sooner than the fog (draw-call budget)
+    if (q.propCull && (this._pcT = (this._pcT || 0) - 1) <= 0) { this._pcT = 20; this.cullProps(q.propCull); }
     sky.sun.color.multiply(_c.setRGB(...S.sunTint)); sky.sun.intensity *= S.sunMul;
     sky.hemi.intensity *= S.hemiMul;
     if (S.coolShadow) sky.hemi.groundColor.setRGB(...S.coolShadow); else sky.hemi.groundColor.setRGB(0.29, 0.23, 0.16);
@@ -204,6 +225,21 @@ export class Visuals {
   }
 }
 const _c = new THREE.Color(), _up = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
+// Distance-cull baked MeshKit props by size. Only objects this pass hid are ever re-shown, so
+// visibility set by other systems (realms, ships, events) is left alone.
+Visuals.prototype.cullProps = function (dists) {
+  const g = this.game, p = g.player.pos, R = (this._pcR ||= new WeakMap()), H = (this._pcH ||= new WeakSet());
+  for (const o of g.renderer.scene.children) {
+    if (!o.userData.joint || o.isInstancedMesh) continue;
+    let r = R.get(o);
+    if (r === undefined) { _box.setFromObject(o); r = _box.isEmpty() ? 99 : _box.getBoundingSphere(_sph).radius; R.set(o, r); }
+    const lim = r < 3 ? dists[0] : r < 6 ? dists[1] : r < 12 ? dists[2] : 0;
+    if (!lim) continue;
+    const far = (o.position.x - p.x) ** 2 + (o.position.z - p.z) ** 2 > lim * lim;
+    if (far && o.visible) { o.visible = false; H.add(o); } else if (!far && !o.visible && H.has(o)) { o.visible = true; H.delete(o); }
+  }
+};
+const _box = new THREE.Box3(), _sph = new THREE.Sphere();
 
 // ================================================================================================
 // PC Ultra: dense swaying grass carpet (up to 40,000 instanced blades) recycled in tiles around the

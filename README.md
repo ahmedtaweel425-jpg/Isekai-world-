@@ -11,6 +11,13 @@ python3 -m http.server 8000      # any static server works
 ```
 ES modules need to be served over HTTP; opening `index.html` directly with `file://` won't work. Three.js r160 is bundled in `vendor/` so the game runs offline; if that copy is missing, it loads from the jsDelivr CDN instead.
 
+## Expansion Update 4 — Heroines & Fates (💞 button or N)
+- **Your own name everywhere:** set or change the protagonist's name in 💞 Heroines (defaults to "Summoned Hero"). It appears in every dialogue, Tree of Fates branch, episode title and ending.
+- **8 heroines + the Summoning Goddess Celestia:** Iris (Aurelia), Crown Princess Seraphina, Elara (Sylvanor), Freya (Valkorath), Lilith (Netheris), Astrea (Dragon Archipelago), Morgana (Mage Tower) and Valeria (Frontier Isle), plus Celestia at her Interdimensional Shrine in Aurelia. Each one has hidden Affection, Purity↔Corruption and Ambition meters, a 4-part backstory, a **Secret Opposite Persona** unlocked at maximum trust, and a **corrupted boss form**.
+- **Familiarity Matrix:** heroines get to know each other by sharing your party, fighting together and attending 🍷 banquets. You can be Loyal to One, Loyal to Two, or build a Harem, but only if they accept each other. Neglect a devoted heroine, or force an unfamiliar rival on her, and she can turn into a boss. Several can turn at once.
+- **Endgame routes:** ally with the Demon King and marry Lilith, slay him as the Hero, or absorb his core and become the New Demon King. The Dragon Lord has the same three choices. Siding with Astrea calls down the **Four Gods**: the world survives only if Morgana and 3+ artifacts can contain the mana surge. Celestia has her own romance, betrayal and divine-usurpation routes.
+- **🌳 Tree of Fates · 📺 Anime Episode Log · ⏳ Chrono Regression:** see every branch you have found, read your story as numbered anime episodes, and after an ending ask Celestia to send you back to a timeline anchor. Your discoveries carry over.
+
 ## Phase 3 highlights
 - **6 multi-floor labyrinth dungeons** (2–4 floors each). They have spike, fire and frost traps, a treasure vault on each floor guarded by a Vault Keeper, a Floor Guardian that opens the stairs, and a multi-phase Dungeon Guardian at the bottom.
 - **16 named mini-bosses** (roaming hunters and shrine guardians, ⭐ on the maps).
@@ -52,7 +59,7 @@ The repository includes `.github/workflows/pages.yml`. Push to a `main` branch o
 | LMB attack (3-hit combo) · RMB/Q parry · Shift dash (hold to sprint) · Space jump | ATK · PARRY · DASH · JUMP buttons |
 | 1–6 skills · R ultimate · Tab lock-on | 6 skill buttons · ULT · LOCK |
 | E interact/talk/gather · F tame · H mount · Z potion · M map · I bag · J quests · P party · U kingdom | USE · RIDE · 🧪 buttons |
-| G Grimoire · C character · B God Mode panel · V fly · Ctrl/X descend · Esc menu | HUD buttons (top right) |
+| N Heroines & Fates · G Grimoire · C character · B God Mode panel · V fly · Ctrl/X descend · Esc menu | HUD buttons (top right) |
 
 ## Architecture
 ```

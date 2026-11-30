@@ -9,7 +9,7 @@ const EXTRA = ['inv', 'guild', 'party', 'kingdom', 'travel', 'dungeons', 'bosses
 const SLOT_KEY = (i) => `isekai-chronicles-slot-${i}`;
 
 export const defaultProfile = () => ({
-  name: 'Kaito',
+  name: 'Summoned Hero',
   race: 'human',
   hairStyle: 'spiky',
   hairColor: '#2b2b44',
