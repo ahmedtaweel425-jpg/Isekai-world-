@@ -19,6 +19,8 @@ import { ArtifactSystem } from '../economy/Artifacts.js';
 import { CombatFeel } from '../world/CombatFeel.js';
 import { Squad } from '../character/Squad.js';
 import { Fates } from '../story/Fates.js';
+import { LevelSystem } from '../core/LevelCap.js';
+import { Academy } from '../story/Academy.js';
 
 // ================================================================================================
 // Expansion Update 1 hub. Everything here hooks into the existing engine from the outside
@@ -78,6 +80,8 @@ export class Expansion {
     this.combat = new CombatFeel(game, this);          // skill clashes, boss shields, siege safety
     this.squad = new Squad(game, this);                // 3-member squad, combo ultimates
     this.fates = new Fates(game, this);                // Expansion 4: heroines, Tree of Fates, episode log
+    this.levels = new LevelSystem(game, this);         // Expansion 4.5: Lv 1000 cap, stat curve, 50% boss gate
+    this.academy = new Academy(game, this);            // Expansion 4.5: optional Royal Grand Academy arc
     { const R = this.residents, t = R.targets.bind(R); R.targets = () => { const a = t(), b = this.factions.target(); if (b) a.push(b); a.push(...this.artifacts.targets()); return a; }; }
     this.game.player.recalc(false);
     window.addEventListener('keydown', (e) => {
@@ -223,7 +227,7 @@ export class Expansion {
     this.residents.update(dt);
     this.cityLife.update(dt);
     this.legion.update(dt); this.royal.update(dt); this.factions.update(dt); this.classes.update();
-    this.artifacts.update(dt); this.combat.update(dt); this.squad.update(); this.fates.update(dt);
+    this.artifacts.update(dt); this.combat.update(dt); this.squad.update(); this.fates.update(dt); this.levels.update(dt); this.academy.update(dt);
     this.cities.update(dt, g.elapsed);
     if (this.buff > 0) this.buff -= dt;
     // chrono snapshots: only in calm moments, never while a boss is near

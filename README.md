@@ -11,6 +11,15 @@ python3 -m http.server 8000      # any static server works
 ```
 ES modules need to be served over HTTP; opening `index.html` directly with `file://` won't work. Three.js r160 is bundled in `vendor/` so the game runs offline; if that copy is missing, it loads from the jsDelivr CDN instead.
 
+## Expansion Update 4.5 — Level 1000, Boss Level Gate & the Royal Academy
+- **Level 1000 world cap:** a legend no one in history has reached. Every level-up raises HP, ATK, DEF, MP and Speed on a rising curve, and the level-up toast shows exactly what you gained.
+- **True apex levels:** the Demon King is **Lv 820** and the Dragon Lord **Lv 960**.
+- **50% Boss Level Gate:** bosses and mini-bosses below Lv 100 can be fought any time. From Lv 100 up, a boss stays sealed until you reach half its level (Demon King → Lv 410, Dragon Lord → Lv 480). A red seal and a lock banner show its level and the level you need.
+- **Royal Grand Academy (optional):** a royal herald at the edge of Aurelia's Royal District offers three choices: enroll, enroll while hiding your true power, or reject and roam free.
+  - **Enrolled:** rank duels, the Inter-Kingdom Academy Tournament, six noble-intrigue events, the Forbidden Sub-Vault mystery, and heroines in Academy roles. On campus, familiarity between heroines grows twice as fast.
+  - **Rejected:** the Academy's story carries on without you until a Red Gate / Demon siege. Then you choose to rescue it, invade it, or ignore it.
+- **4 new endings** in the Tree of Fates, epilogue, episode log and regression anchors: Grand Headmaster, Shadow Eminence, Unbound Rogue Wanderer and Fallen Academy Tragedy (Seraphina and Iris come for revenge).
+
 ## Expansion Update 4 — Heroines & Fates (💞 button or N)
 - **Your own name everywhere:** set or change the protagonist's name in 💞 Heroines (defaults to "Summoned Hero"). It appears in every dialogue, Tree of Fates branch, episode title and ending.
 - **8 heroines + the Summoning Goddess Celestia:** Iris (Aurelia), Crown Princess Seraphina, Elara (Sylvanor), Freya (Valkorath), Lilith (Netheris), Astrea (Dragon Archipelago), Morgana (Mage Tower) and Valeria (Frontier Isle), plus Celestia at her Interdimensional Shrine in Aurelia. Each one has hidden Affection, Purity↔Corruption and Ambition meters, a 4-part backstory, a **Secret Opposite Persona** unlocked at maximum trust, and a **corrupted boss form**.

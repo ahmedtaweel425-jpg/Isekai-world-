@@ -14,7 +14,7 @@ Read this first. It explains how the game is put together, how to test and deplo
 - **The PC edition is very slow in headless (no GPU).** Use `setDefaultTimeout(240000)` and trigger clicks through `page.evaluate(() => el.click())`.
 - Start flow: `[data-t=setup]` → (optional `.ws-card[data-k=creative]`) → `[data-go]` → wait for `game.mode === 'creator'` → `[data-act=confirm]`.
 - `window.game` exposes everything: `game.expansion.*`, `game.player`, `game.ui`, and so on.
-- Check draw calls with `game.renderer.renderer.info.render.calls`. **Mobile Lite must stay under 250 while exploring.** Mobile Lite now caps neutral townsfolk + rival adventurers to the 3 nearest (`npcMax`, 0 during a nearby boss fight) and distance-culls small/medium MeshKit props (`propCull: [45, 80, 140]` m by size) in `Visuals.update`. Measured peak in the Aurelia plaza: ~235 (was ~365). Multi-boss fights with a full party still peak around ~360 (each character is ~18–20 draw calls).
+- Check draw calls with `game.renderer.renderer.info.render.calls`. **Mobile Lite must stay under 250 while exploring.** Mobile Lite now caps neutral townsfolk + rival adventurers to the 3 nearest (`npcMax`, 0 during a nearby boss fight) and distance-culls small/medium MeshKit props (`propCull: [45, 80, 140]` m by size) in `Visuals.update`. Measured peak in the Aurelia plaza: ~235 (was ~365); Academy campus with all 7 heroine NPCs: ~216; the Seraphina + Iris tragedy boss spawn: ~255. Multi-boss fights with a full party still peak around ~360 (each character is ~18–20 draw calls).
 
 ## Architecture
 **Original core** (`main.js`, `World`, `Player`, `Landmarks`, `Kingdom`, `Guild`, `Bosses`, `Dungeon`…): 1.8 km map, 4 kingdoms plus the Frontier, 1,536 generated skills (`element:form:modifier`) plus `u_*` ultimates.
@@ -47,6 +47,8 @@ Read this first. It explains how the game is put together, how to test and deplo
 | `economy/Artifacts.js` | 50 artifacts F–SSS, sources, effects, vault (L) |
 | `world/CombatFeel.js` | Skill clash QTE, boss shield gauges, siege deploys to War Plains |
 | `story/HeroineData.js` | Expansion 4 data: 8 heroines + Celestia (looks, surface/secret persona, 4 story stages, dark boss), Four Gods, endgame reactions. `{hero}` = player name |
+| `core/LevelCap.js` | Expansion 4.5: `MAX_LEVEL` 1000 (wraps `state.xpToNext`), level stat curve (wraps `player.recalc` last), `LORE_LEVELS` (Demon King 820, Dragon Lord 960, HP mult `LORE_HP`), 50% gate `reqFor(lv)` inside the `spawner.spawnEnemy` wrapper (worldBoss/elite only, skipped inside dungeons — the Abyss gates at its entrance), red seal at the Demon King's lair |
+| `story/Academy.js` | Expansion 4.5: Royal herald + invitation, campus (one baked MeshKit group NW of Aurelia), duels, tournament, 6 intrigue events, Sub-Vault (Lv 40 + Lv 200 seals), Shadow Guild (ops / suspicion), background story → siege (rescue / invade / neglect), 4 endings. State in `fate.flags.acad` (so regression rewinds it). Wraps `fates.addFam` (2× on campus), `fates.nodes`, `fates.epilogue`, `fates.canConclude`, `menu.open` |
 | `story/Fates.js` | Expansion 4 system + `FateUI` (N / 💞): meters, familiarity matrix, banquets, yandere boss betrayals, Demon King / Dragon Lord / Four Gods / Celestia routes, epilogue, Chrono Regression anchors, Anime Episode Log |
 
 ### Hook points (minimal edits in core files)
@@ -70,7 +72,7 @@ Read this first. It explains how the game is put together, how to test and deplo
 ## What the user asked for and was told is still open
 - The 6-continent world is smaller than asked: the whole planet is about 5.6 km, not 6 km per continent.
 - Buildings can't be entered; you talk to people at the door.
-- The Dragon Lord fight now opens at Lv 60 through the Expansion 4 fate dialogue (or by allying through Astrea).
+- The Dragon Lord (Lv 960) can be fought from Lv 480 and the Demon King (Lv 820) from Lv 410 (50% gate). Reaching those levels takes the deep Abyss layers: it is meant to be very long. Allying through Astrea / Lilith has no level gate.
 - Heroine boss fights use the humanoid boss rig (scaled-up dark recolour), not bespoke models. The Four Gods fight is staged near the player, not in the Pantheon.
 - Regional kingdoms have about 20–25 new city buildings each (the target was ~40).
 - Class skills reuse the skill library's VFX. Unique ones: archer arrows and magic circles.
@@ -78,4 +80,6 @@ Read this first. It explains how the game is put together, how to test and deplo
 - The user mentioned a "standalone white doorframe near Thorne Cottage", but it was never found.
 
 ## Request history (for context)
-1. Mobile HUD → 2. zero-to-hero start + visuals → Expansion 1 (world setup, styles, tiers, races, realms) → world rebuild (continents, ships, towns, residents, quests) → gables, throne hall, Dual Edition → living cities (wards, rivalry, lanterns, map) → Expansion 2 (classes, governance, legion, factions) → Expansion 3 (artifacts, clashes, shields, squad) → Expansion 4 (heroines, personas, familiarity matrix, yandere bosses, Demon King/Dragon Lord/Four Gods/Celestia routes, Tree of Fates, Chrono Regression, Anime Episode Log). **The user's 5th command is next.**
+1. Mobile HUD → 2. zero-to-hero start + visuals → Expansion 1 (world setup, styles, tiers, races, realms) → world rebuild (continents, ships, towns, residents, quests) → gables, throne hall, Dual Edition → living cities (wards, rivalry, lanterns, map) → Expansion 2 (classes, governance, legion, factions) → Expansion 3 (artifacts, clashes, shields, squad) → Expansion 4 (heroines, personas, familiarity matrix, yandere bosses, Demon King/Dragon Lord/Four Gods/Celestia routes, Tree of Fates, Chrono Regression, Anime Episode Log). → Expansion 4.5 (Lv 1000 cap, 50% boss gate, Royal Academy arc + 4 endings). **The user's 6th command is next.**
+
+- Headless testing: frame time is capped, so game time runs slower than real time. Wait several real seconds for 1-second ticks (Fates / Academy updates).

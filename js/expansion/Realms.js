@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { reqFor } from '../core/LevelCap.js';
 import { bus } from '../core/EventBus.js';
 import { pick, rand } from '../core/utils.js';
 import { MeshKit } from '../character/CharacterBuilder.js';
@@ -135,7 +136,7 @@ export class Realms {
       { label: '📜 The World Gods?', fn: () => D.show(who, 'Solaria of Radiance, Kragmor of War, Sylvaine of the Wild, Morthis of the End. They call this world their garden. I call it my home. Their Pantheon floats above my palace — reach Lv 100 and the gate will let you pass.', [{ label: '↩ Back', fn: back }]) },
       { label: '🐉 Dragon kind?', fn: () => D.show(who, 'Amber dragons ride the storms. Crimson and Azure command inferno and frost. Royal Gold and Violet bend gravity, space and time. The Obsidian Black swallow magic itself. And above them all… there is only me.', [{ label: '↩ Back', fn: back }]) },
       ...(!this.d.dragonBlessing ? [{ label: '✨ Ask for a blessing', cls: 'gold', fn: () => { this.d.dragonBlessing = true; pl.learnRandomSkill(1, { isBoss: true }); pl.addGold(5000); g.fx.pillar(pl.pos, 0xffffff, 3, 60, 1.5); D.show(who, 'Take this, then. A spark of draconic insight and gold enough to buy a small castle. Do not make me regret it.', [{ label: '↩ Back', fn: back }]); } }] : []),
-      { label: '⚔ Challenge him', fn: () => D.show(who, pl.level < 999 ? `<i>The Dragon Lord laughs, and the clouds part for miles.</i><br><br>Come back when you have reached <b>Lv 999</b>. Until then, even my shadow would end you. (You are Lv ${pl.level}.)` : 'Hm. You truly reached the summit… The heavens are not ready for this battle — not yet. Soon.', [{ label: '↩ Back', fn: back }]) },
+      { label: '⚔ Challenge him', fn: () => D.show(who, pl.level < 480 && !g.state.creative ? `<i>The Dragon Lord laughs, and the clouds part for miles.</i><br><br>I am <b>Lv 960</b>. Bosses beyond Lv 100 are sealed until you reach half their level — come back at <b>Lv 480</b>. Until then, even my shadow would end you. (You are Lv ${pl.level}.)` : 'Hm. You have climbed halfway to my summit. Speak to me of fate, and I will answer with my wings.', [{ label: '↩ Back', fn: back }]) },
     ]);
   }
 
@@ -181,11 +182,11 @@ export class Realms {
     const g = this.game, cleared = g.state.dungeons?.cleared || {}, pl = g.player;
     const opts = ABYSS.map((D, i) => {
       const prevOk = i === 0 || cleared[ABYSS[i - 1].id] || g.state.creative;
-      const lvOk = g.state.creative || pl.level >= Math.max(1, D.level - 40);
+      const lvOk = g.state.creative || pl.level >= reqFor(D.level + 4);   // 50% Boss Level Gate (its guardian is Lv +4)
       const ok = prevOk && lvOk;
       return { label: `${ok ? '⬇' : '🔒'} ${D.name.replace('Abyss Layer ', '')} · Lv ${D.level}${cleared[D.id] ? ' ✔' : ''}`, cls: ok ? (i > 4 ? 'pink' : '') : '', disabled: !ok, fn: () => { g.ui.closeAll(); g.dungeon.enter(D); } };
     });
-    g.ui.dialog.show({ name: 'The Abyss Rift', sub: '7-Layer Underground Abyss', icon: '🕳' }, 'A wound in the world, breathing cold air from below. Each layer is deeper, darker and deadlier — the seventh holds monsters beyond Lv 999.<br><span class="muted">Clear a layer to unseal the next. You need to be within 40 levels of a layer to enter.</span>', opts);
+    g.ui.dialog.show({ name: 'The Abyss Rift', sub: '7-Layer Underground Abyss', icon: '🕳' }, 'A wound in the world, breathing cold air from below. Each layer is deeper, darker and deadlier — the seventh holds monsters beyond Lv 999.<br><span class="muted">Clear a layer to unseal the next. Layers whose guardian is Lv 100+ open once you reach 50% of its level.</span>', opts);
   }
 
   // ---------------------------------------------------------------------------------------------

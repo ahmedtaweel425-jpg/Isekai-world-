@@ -7,6 +7,7 @@ import { ENEMY_TYPES } from '../world/Enemy.js';
 import { SKILL_MAP } from '../skills/SkillDatabase.js';
 import { MeshKit } from '../character/CharacterBuilder.js';
 import { findSpot } from '../world/Townscape.js';
+import { reqFor, LORE_LEVELS } from '../core/LevelCap.js';
 import { HEROINES, HEROINE_KEYS, CORE8, FOUR_GODS, REACTIONS, ARCS } from './HeroineData.js';
 
 // ================================================================================================
@@ -358,7 +359,7 @@ export class Fates {
     const allyOk = cG || (L.rec && L.aff >= 80) || this.d.flags.lilithEmpress;
     const opts = [
       { label: allyOk ? '🤝 Ally with the Demon King & marry Lilith' : '🤝 Ally & marry Lilith (needs Lilith ❤ 80 in your party)', cls: 'gold', disabled: !allyOk, fn: () => { this.anchor('before_demon', 'Before the Demon King'); g.ui.closeAll(); this.setRoute('demon', 'ally'); if (!this.d.pledged.includes('lilith')) this.pledge('lilith', true); } },
-      { label: g.player.level >= 30 || cG ? '⚔ Slay him as the Hero' : '⚔ Slay him (needs Lv 30)', cls: 'danger', disabled: !(g.player.level >= 30 || cG), fn: () => {
+      { label: g.player.level >= reqFor(LORE_LEVELS.wb_demonlord) || cG ? `⚔ Slay him as the Hero (Lv ${LORE_LEVELS.wb_demonlord})` : `🔒 Slay him — Demon King Lv ${LORE_LEVELS.wb_demonlord}, needs Lv ${reqFor(LORE_LEVELS.wb_demonlord)} (50%)`, cls: 'danger', disabled: !(g.player.level >= reqFor(LORE_LEVELS.wb_demonlord) || cG), fn: () => {
         this.anchor('before_demon', 'Before the Demon King'); g.ui.closeAll();
         const e = g.bosses.summonWorldBoss('wb_demonlord'); if (e) e.fateTag = { kind: 'demon' };
         this.ep('The Demon King\'s Throne Room', ARCS.demon, '{hero} draws steel against Vaelthrax.');
@@ -377,7 +378,7 @@ export class Fates {
         this.anchor('before_dragon', 'Before the Dragon Lord'); g.ui.closeAll(); this.setRoute('dragon', 'ally'); if (!this.d.pledged.includes('astrea')) this.pledge('astrea', true);
         setTimeout(() => this.startGods(), 2500);
       } },
-      { label: g.player.level >= 60 || cG ? '⚔ Slay the Dragon Lord' : '⚔ Slay him (needs Lv 60)', cls: 'danger', disabled: !(g.player.level >= 60 || cG), fn: () => {
+      { label: g.player.level >= reqFor(LORE_LEVELS.fate_dragonlord) || cG ? `⚔ Slay the Dragon Lord (Lv ${LORE_LEVELS.fate_dragonlord})` : `🔒 Slay him — Dragon Lord Lv ${LORE_LEVELS.fate_dragonlord}, needs Lv ${reqFor(LORE_LEVELS.fate_dragonlord)} (50%)`, cls: 'danger', disabled: !(g.player.level >= reqFor(LORE_LEVELS.fate_dragonlord) || cG), fn: () => {
         this.anchor('before_dragon', 'Before the Dragon Lord'); g.ui.closeAll();
         const def = this.bossDef('fate_dragonlord', 'Aethelgard, the Eternal Dragon Lord', 'PRIMORDIAL ASTRAL DRAGON · FATE BOSS', [['lightning:beam:colossal', 'holy:meteor:multicast'], ['holy:nova:colossal', 'lightning:chain:multicast'], ['u_starlight_cascade', 'u_ragnarok', 'u_frost_dragon']], 'holy', 6, 1.6);
         def.phaseNames = ['Astral Wings', 'Sky-Splitting Roar', 'Primordial Form'];
@@ -536,8 +537,8 @@ export class Fates {
       out.push({ id: `${k}:pledge`, g: k, label: X.goddess ? 'Goddess Romance' : 'Pledged', on: P.includes(k), hint: X.goddess ? 'Persona + a regression loop' : '❤ 80 · story 3/4' });
     }
     const add = (id, g, label, on, hint) => out.push({ id, g, label, on, hint });
-    add('demon:ally', 'demon', 'Ally & Marry Lilith', R.demon === 'ally', 'Lilith ❤80'); add('demon:hero', 'demon', 'Slay as Hero', R.demon === 'hero', 'Lv 30'); add('demon:usurp', 'demon', 'New Demon King', R.demon === 'usurp', 'Absorb the core');
-    add('dragon:ally', 'dragon', 'Ally & Marry Astrea', R.dragon === 'ally', 'Astrea ❤80'); add('dragon:hero', 'dragon', 'Dragonslayer', R.dragon === 'hero', 'Lv 60'); add('dragon:usurp', 'dragon', 'Dragon Sovereign', R.dragon === 'usurp', 'Absorb the core');
+    add('demon:ally', 'demon', 'Ally & Marry Lilith', R.demon === 'ally', 'Lilith ❤80'); add('demon:hero', 'demon', 'Slay as Hero', R.demon === 'hero', 'Demon King Lv 820 · needs Lv 410'); add('demon:usurp', 'demon', 'New Demon King', R.demon === 'usurp', 'Absorb the core');
+    add('dragon:ally', 'dragon', 'Ally & Marry Astrea', R.dragon === 'ally', 'Astrea ❤80'); add('dragon:hero', 'dragon', 'Dragonslayer', R.dragon === 'hero', 'Dragon Lord Lv 960 · needs Lv 480'); add('dragon:usurp', 'dragon', 'Dragon Sovereign', R.dragon === 'usurp', 'Absorb the core');
     add('gods:survival', 'gods', 'World Survival', R.gods === 'survival', 'Morgana + 3 artifacts'); add('gods:destruction', 'gods', 'World Destruction', R.gods === 'destruction', 'Overwhelming power');
     add('goddess:romance', 'goddess', 'Goddess Romance', R.goddess === 'romance' || P.includes('celestia'), 'Loop ≥1'); add('goddess:betrayal', 'goddess', 'Goddess Betrayal', R.goddess === 'betrayal', 'Reject her'); add('goddess:usurp', 'goddess', 'Divine Usurpation', R.goddess === 'usurp', 'Absorb a core first');
     const core = P.filter((k) => k !== 'celestia').length;
@@ -708,14 +709,14 @@ export class FateUI extends Window {
       const x1 = ox + HEROINE_KEYS.indexOf(a) * W, x2 = ox + HEROINE_KEYS.indexOf(b) * W, y = top + 6 * 34 - 8;
       links += `<path d="M${x1} ${y} Q ${(x1 + x2) / 2} ${y + 28 + Math.abs(x2 - x1) / 8} ${x2} ${y}" fill="none" stroke="${clash ? '#ff3060' : '#7affc8'}" stroke-width="1.6" ${clash ? 'stroke-dasharray="4 3"' : ''}/>`;
     }
-    const groups = [['demon', '😈 Demon King', '#c060ff'], ['dragon', '🐉 Dragon Lord', '#9ae8ff'], ['gods', '⚡ Four Gods', '#ffd36a'], ['goddess', '✨ Celestia', '#ffffff'], ['romance', '💍 Romance', '#ff70a0'], ['loop', '⏳ Regression', '#9adfff'], ['ending', '🎬 Endings', '#ffb060']];
+    const groups = [['demon', '😈 Demon King', '#c060ff'], ['dragon', '🐉 Dragon Lord', '#9ae8ff'], ['gods', '⚡ Four Gods', '#ffd36a'], ['goddess', '✨ Celestia', '#ffffff'], ['romance', '💍 Romance', '#ff70a0'], ['academy', '🏫 Academy', '#7ab8ff'], ['loop', '⏳ Regression', '#9adfff'], ['ending', '🎬 Endings', '#ffb060']];
     const y0 = top + 6 * 34 + 56, gw = (cols * W) / groups.length;
     groups.forEach(([gk, label, col], i) => {
       const x = ox - W / 2 + gw * (i + 0.5), ns = byG(gk);
       svg += `<text x="${x}" y="${y0}" text-anchor="middle" font-size="11" font-weight="700" fill="${col}">${label}</text>`;
-      (ns.length ? ns : [{ id: 'none_' + gk, label: '—', on: false }]).slice(0, 6).forEach((n, j) => { svg += node(n, x, y0 + 22 + j * 32, col); });
+      (ns.length ? ns : [{ id: 'none_' + gk, label: '—', on: false }]).slice(0, 10).forEach((n, j) => { svg += node(n, x, y0 + 22 + j * 32, col); });
     });
-    const Hh = y0 + 22 + 6 * 32;
+    const Hh = y0 + 22 + Math.max(6, ...groups.map(([gk]) => Math.min(10, byG(gk).length))) * 32;
     B.innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:4px">Gold = reached in this timeline · Blue = discovered in a past timeline (kept through Chrono Regression) · 🔒 = undiscovered. Green arcs = heroines who accept each other · red dashed = jealousy. Hover/tap a node for its hint.</div>
       <div style="overflow:auto;max-height:70vh"><svg viewBox="0 0 ${ox * 2 + (cols - 1) * W} ${Hh}" style="min-width:820px;width:100%">${links}${svg}</svg></div>`;
   }
