@@ -458,3 +458,10 @@ body:not(.touch-mode).in-legion .boss-bar { top: 136px; }
 .fate-bar > span { font-size: 9px; line-height: 11px; }
 .fate-matrix { border-collapse: collapse; font-size: 11px; margin-top: 4px; }
 .fate-matrix th, .fate-matrix td { border: 1px solid rgba(255,255,255,.08); padding: 2px 4px; text-align: center; min-width: 22px; }
+
+/* Expansion 6 — sound popover */
+.hud-buttons [data-a="mute"] { display: none; }
+.audio-pop { position: absolute; top: 52px; right: 8px; z-index: 40; width: 220px; padding: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; pointer-events: auto; }
+.audio-pop.hidden { display: none; }
+.audio-pop label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.audio-pop input[type=range] { width: 120px; }

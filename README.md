@@ -11,6 +11,14 @@ python3 -m http.server 8000      # any static server works
 ```
 ES modules need to be served over HTTP; opening `index.html` directly with `file://` won't work. Three.js r160 is bundled in `vendor/` so the game runs offline; if that copy is missing, it loads from the jsDelivr CDN instead.
 
+## Expansion Update 6 — Procedural Sound & Adaptive Music
+- **No audio files at all:** every sound and every note is synthesised live with the Web Audio API. Audio unlocks on your first tap, click or key press.
+- **🔊 button** in the top bar on every edition: master, music and effects sliders, mute, and the name of the current theme.
+- **Combat sounds:** each weapon has its own swing (metallic blade slash, spear thrust, heavy greatsword whoosh, dagger flicks, bowstring snap, staff chime). Hits land with a crisp impact (a metal clang for blades, a deep thud for heavy weapons), and finishers add a heavy hit-stop boom.
+- **Magic and the world:** fire crackles, lightning zaps, arcane chimes when a spell is released, a different dash sound for each class, a low hum near dungeon portals, and deep roars for dragons and demons.
+- **Story sounds:** an ethereal chime for new Tree of Fates branches, a reverse swell for Chrono Regression, a "halt" and an opening fanfare at city gates, and a heartbeat with a distorted sting when a heroine turns into a Yandere boss.
+- **Adaptive music that crossfades:** exploration (and a softer night theme), a town theme inside city walls, a bright Academy theme on campus, battle, boss, and a tragic theme with choir and taiko for corrupted heroines, the Demon King and Dragon Lord duels, and the Four Gods. The music speeds up instantly when a fight starts and calms down a few seconds after it ends.
+
 ## Expansion Update 5 — World Rules Overhaul & Anime Combat
 **World rules**
 - **Walled cities:** Aurelia, Sylvanor, Valkorath, Netheris and Frontier Isle Harbor are ringed by stone walls with towers and gatehouses. The walls are drawn with a few instanced meshes per city, so they stay cheap on Mobile Lite.
