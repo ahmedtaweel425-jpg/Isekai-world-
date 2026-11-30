@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { getToonGradient } from '../engine/Renderer.js';
-import { patchRimMaterial, patchStructureMaterial } from '../engine/Textures.js';
+import { getToonGradient, QUALITY, BOOT_TIER } from '../engine/Renderer.js';
+import { getMaterialFamily } from '../engine/Textures.js';
 import { ELEMENTS } from '../skills/Elements.js';
 import { RACES } from './CharacterData.js';
 import { clamp, damp, lerp, mulberry32, hashString, TAU } from '../core/utils.js';
@@ -10,10 +10,12 @@ import { clamp, damp, lerp, mulberry32, hashString, TAU } from '../core/utils.js
 // vertex-coloured mesh so a fully-dressed character costs ~20 draw calls instead of ~150.
 // ------------------------------------------------------------------------------------------------
 export const SHARED = {};
+export const BUILD_HOOK = { fn: null };
 function shared() {
   if (SHARED.toon) return SHARED;
-  SHARED.toon = patchRimMaterial(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: getToonGradient() }));
-  SHARED.struct = patchStructureMaterial(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: getToonGradient() }));
+  // The active art style may later swap these for its PBR family (see ArtStyle.js).
+  const fam = getMaterialFamily(SHARED.family || 'toon');
+  SHARED.toon = fam.char; SHARED.struct = fam.struct;
   SHARED.glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   SHARED.outline = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { thickness: { value: 0.016 }, color: { value: new THREE.Color(0x120a1a) } }]),
@@ -35,12 +37,14 @@ function shared() {
   return SHARED;
 }
 
+// Mesh density follows the graphics tier chosen at load (Mortal Sight → God-Tier Omniscience).
+const MD = QUALITY[BOOT_TIER].meshDetail;
 const UNIT = {
-  sphere: new THREE.SphereGeometry(1, 14, 10),
-  sphereLo: new THREE.SphereGeometry(1, 8, 6),
+  sphere: new THREE.SphereGeometry(1, [10, 14, 20, 28][MD], [7, 10, 14, 18][MD]),
+  sphereLo: new THREE.SphereGeometry(1, [6, 8, 10, 14][MD], [5, 6, 8, 10][MD]),
   box: new THREE.BoxGeometry(1, 1, 1),
-  cyl: new THREE.CylinderGeometry(1, 1, 1, 10),
-  cone: new THREE.ConeGeometry(1, 1, 8),
+  cyl: new THREE.CylinderGeometry(1, 1, 1, [8, 10, 14, 18][MD]),
+  cone: new THREE.ConeGeometry(1, 1, [6, 8, 12, 16][MD]),
   cone4: new THREE.ConeGeometry(1, 1, 4),
   oct: new THREE.OctahedronGeometry(1, 0),
   torus: new THREE.TorusGeometry(1, 0.1, 6, 24),
@@ -610,8 +614,10 @@ export function buildCharacter(app = {}) {
     halo: false, scar: 'none', armor: 'casual', armorColor: '#3c4a8a', trimColor: '#e8c060', cape: 'none', capeColor: '#8a1c3c',
     weapon: 'sword', aura: null, scale: 1, bulk: 1, outline: true, seed: 1, bootColor: '#2a1e1a', clothColor: '#2a2a3a',
   }, app);
+  if (BUILD_HOOK.fn) BUILD_HOOK.fn(a);   // racial evolution / half-breed visuals for the player (RaceSystem.js)
   const rng = mulberry32(typeof a.seed === 'number' ? a.seed : hashString(String(a.seed)));
-  const race = RACES[a.race] || RACES.human;
+  const race = a._raceDef || RACES[a.race] || RACES.human;
+  if (race.glowEyes) a.glowEyes = true;
   if (race.scale && !a._raced) { a.scale *= race.scale; a.bulk *= race.bulk || 1; a._raced = true; }
   const rig = { joints: {}, appearance: a, phase: 0, t: 0 };
   const root = new THREE.Group();
@@ -967,7 +973,7 @@ function animateRig(rig, dt, s) {
 // Swap baked character-style material for the textured building material (stone / wood / shingles).
 function texturize(root) {
   const S = shared();
-  root.traverse((o) => { if (o.isMesh && o.material === S.toon) { o.material = S.struct; o.receiveShadow = true; } });
+  root.traverse((o) => { if (o.isMesh && (o.material === S.toon)) { o.material = S.struct; o.receiveShadow = true; } });
   return root;
 }
 export const MeshKit = {

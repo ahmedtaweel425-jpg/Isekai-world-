@@ -1,11 +1,26 @@
 import * as THREE from 'three';
 
-// Quality presets tuned for 60fps on mobile (low) through desktop (high).
-export const QUALITY = {
-  low:    { pixelRatio: 0.75, shadows: false, shadowSize: 512,  particles: 1200, props: 0.35, grass: 1400,    outline: false, fogFar: 260, antialias: false },
-  medium: { pixelRatio: 1.0,  shadows: true,  shadowSize: 1024, particles: 3000, props: 0.7,  grass: 2500, outline: true,  fogFar: 420, antialias: false },
-  high:   { pixelRatio: 2.0,  shadows: true,  shadowSize: 2048, particles: 6000, props: 1.0,  grass: 7000, outline: true,  fogFar: 600, antialias: true },
+// Graphics tiers. Each one changes texture resolution, terrain & model mesh density, shadows,
+// draw distance, water reflections, particles, foliage and post-processing.
+export const TIER_KEYS = ['mortal', 'adventurer', 'noble', 'sovereign', 'god'];
+export const TIER_INFO = {
+  mortal: { name: "Mortal Sight", desc: 'Fastest. Flat quick lighting, no heavy shadows, short view.' },
+  adventurer: { name: "Adventurer's Gaze", desc: 'Balanced textures, basic shadows, standard draw distance.' },
+  noble: { name: "Noble's Clarity", desc: 'High-res bump/roughness detail, soft shadows, sky-reflecting water.' },
+  sovereign: { name: "Sovereign's Vision", desc: 'High-poly characters & dragons, light shafts, 2× magic particles, far shadows.' },
+  god: { name: 'God-Tier Omniscience', desc: 'Max texture resolution, Bloom post-processing, dense swaying foliage, max view distance.' },
 };
+export const QUALITY = {
+  mortal:     { pixelRatio: 0.7,  shadows: false, shadowSize: 512,  shadowFar: 60,  particles: 1000,  particleMul: 0.35, props: 0.35, grass: 1000,  outline: false, fogFar: 240, antialias: false, texRes: 128,  water: 0, shafts: false, bloom: false, sway: 0,   terrainRes: 220, meshDetail: 0, maxEnemies: 12 },
+  adventurer: { pixelRatio: 0.9,  shadows: true,  shadowSize: 1024, shadowFar: 70,  particles: 2400,  particleMul: 0.7,  props: 0.6,  grass: 2600,  outline: true,  fogFar: 380, antialias: false, texRes: 256,  water: 1, shafts: false, bloom: false, sway: 0,   terrainRes: 280, meshDetail: 1, maxEnemies: 20 },
+  noble:      { pixelRatio: 1.25, shadows: true,  shadowSize: 2048, shadowFar: 90,  particles: 4000,  particleMul: 1,    props: 0.85, grass: 5000,  outline: true,  fogFar: 520, antialias: true,  texRes: 512,  water: 2, shafts: false, bloom: false, sway: 0.4, terrainRes: 320, meshDetail: 1, maxEnemies: 26 },
+  sovereign:  { pixelRatio: 1.6,  shadows: true,  shadowSize: 2048, shadowFar: 140, particles: 8000,  particleMul: 2,    props: 1.0,  grass: 7000,  outline: true,  fogFar: 720, antialias: true,  texRes: 512,  water: 2, shafts: true,  bloom: false, sway: 0.6, terrainRes: 360, meshDetail: 2, maxEnemies: 30 },
+  god:        { pixelRatio: 2.0,  shadows: true,  shadowSize: 4096, shadowFar: 180, particles: 10000, particleMul: 2,    props: 1.0,  grass: 7000,  outline: true,  fogFar: 980, antialias: true,  texRes: 1024, water: 3, shafts: true,  bloom: true,  sway: 1,   terrainRes: 420, meshDetail: 3, maxEnemies: 34 },
+};
+const ALIAS = { low: 'mortal', medium: 'adventurer', high: 'noble' };
+export const normTier = (n) => ALIAS[n] || (QUALITY[n] ? n : 'adventurer');
+// Model mesh density is fixed when the page loads (geometry is shared), so read the saved tier early.
+export const BOOT_TIER = (() => { try { return normTier(JSON.parse(localStorage.getItem('isekai-chronicles-settings-v1'))?.quality || (matchMedia('(pointer: coarse)').matches ? 'mortal' : 'adventurer')); } catch { return 'adventurer'; } })();
 
 let toonGradient = null;
 export function getToonGradient() {
@@ -28,8 +43,9 @@ export function toonMat(color, opts = {}) {
 }
 
 export class Renderer {
-  constructor(canvas, quality = 'medium') {
+  constructor(canvas, quality = 'adventurer') {
     this.canvas = canvas;
+    quality = normTier(quality);
     this.qualityName = quality;
     this.q = QUALITY[quality];
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -46,6 +62,7 @@ export class Renderer {
     this.resize();
   }
   applyQuality(name) {
+    name = normTier(name);
     this.qualityName = name;
     this.q = QUALITY[name];
     const pr = Math.min(window.devicePixelRatio || 1, this.q.pixelRatio);
@@ -60,9 +77,10 @@ export class Renderer {
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
     this.renderer.setSize(w, h, false);
+    this.composer?.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.fov = w < h ? 75 : 62;
     this.camera.updateProjectionMatrix();
   }
-  render() { this.renderer.render(this.scene, this.camera); }
+  render() { if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera); }
 }

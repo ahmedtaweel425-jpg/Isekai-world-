@@ -1,4 +1,4 @@
-import { patchTerrainMaterial } from '../engine/Textures.js';
+import { getMaterialFamily } from '../engine/Textures.js';
 import * as THREE from 'three';
 import { fbm, ridged, valueNoise, smoothstep, lerp, clamp } from '../core/utils.js';
 import { REGIONS, VILLAGES, ROADS, regionWeight, regionAt } from './Regions.js';
@@ -163,7 +163,7 @@ export class Terrain {
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     geo.computeVertexNormals();
-    this.mesh = new THREE.Mesh(geo, patchTerrainMaterial(new THREE.MeshLambertMaterial({ vertexColors: true })));
+    this.mesh = new THREE.Mesh(geo, getMaterialFamily('toon').terrain);
     this.mesh.receiveShadow = true;
     scene.add(this.mesh);
 

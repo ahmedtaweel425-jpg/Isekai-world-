@@ -1,3 +1,6 @@
+import { SAVE_KEYS, setActiveWorld } from '../core/GameState.js';
+import { ART_STYLES, STYLE_KEYS } from '../engine/Visuals.js';
+import { TIER_KEYS, TIER_INFO } from '../engine/Renderer.js';
 import { el } from '../core/utils.js';
 import { bus } from '../core/EventBus.js';
 
@@ -14,28 +17,39 @@ export class Menu {
     this.title.innerHTML = `
       <div class="title-logo">ISEKAI<br>CHRONICLES</div>
       <div class="title-tag">4 KINGDOMS · 1,500+ SKILLS · RULE YOUR OWN REALM</div>
-      ${g.state.hasSave ? '<button class="btn primary" data-t="continue">▶ Continue Adventure</button>' : ''}
-      <button class="btn ${g.state.hasSave ? '' : 'primary'}" data-t="new">✦ New Reincarnation</button>
-      <button class="btn gold" data-t="god">✨ Start in Isekai God Mode</button>
+      ${this.hasWorld('story') ? '<button class="btn primary" data-t="cont-story">▶ Continue Story & Survival</button>' : ''}
+      ${this.hasWorld('creative') ? '<button class="btn" data-t="cont-creative">✨ Continue Creative Sandbox</button>' : ''}
+      <button class="btn gold" data-t="setup">🌍 New World Setup</button>
       <div class="row" style="justify-content:center;margin-top:10px">${this.qualitySeg()}</div>
-      <div class="title-foot">Phase 2 · Open World · Kingdoms & Governance · Guild · Companions · Taming & Mounts · Crafting — all visuals & audio procedurally generated.</div>`;
+      <div class="title-foot">Expansion 1 · World Setup · 5 Art Styles · 12 Races & True Dragons · Sky Realm · 7-Layer Abyss — all visuals & audio procedurally generated.</div>`;
     this.title.classList.remove('hidden');
     this.bindQuality(this.title);
     this.title.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => {
       g.audio.init();
       g.audio.play('ui');
       const t = b.dataset.t;
-      if (t !== 'continue' && g.state.hasSave) { g.newGame(t); return; }
       this.title.classList.add('hidden');
-      if (t === 'continue') g.startPlay();
-      else { g.state.creative = t === 'god'; g.ui.openCreator(true); }
+      if (t === 'setup') { g.ui.worldSetup.open(false); return; }
+      const mode = t === 'cont-creative' ? 'creative' : 'story';
+      if (mode === g.state.worldMode && g.state.hasSave) g.startPlay();
+      else { setActiveWorld(mode); g.reloadToContinue(); }
     }));
+  }
+  hasWorld(m) { try { return !!localStorage.getItem(SAVE_KEYS[m]); } catch { return false; } }
+  styleSeg() {
+    const cur = this.game.visuals?.styleKey;
+    return `<div class="seg tiers">${STYLE_KEYS.map((k) => `<button class="${cur === k ? 'on' : ''}" data-style="${k}" title="${ART_STYLES[k].desc}">${ART_STYLES[k].icon} ${ART_STYLES[k].name}</button>`).join('')}</div>`;
   }
   qualitySeg() {
     const q = this.game.state.settings.quality;
-    return `<div class="seg" data-quality>${['low', 'medium', 'high'].map((k) => `<button class="${q === k ? 'on' : ''}" data-q="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>`;
+    const cur = this.game.renderer.qualityName;
+    return `<div class="seg tiers" data-quality>${TIER_KEYS.map((k) => `<button class="${cur === k ? 'on' : ''}" data-q="${k}" title="${TIER_INFO[k].desc}">${TIER_INFO[k].name}</button>`).join('')}</div>`;
   }
   bindQuality(root) {
+    root.querySelectorAll('[data-style]').forEach((b) => b.addEventListener('click', () => {
+      this.game.visuals.applyStyle(b.dataset.style);
+      root.querySelectorAll('[data-style]').forEach((x) => x.classList.toggle('on', x === b));
+    }));
     root.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => {
       this.game.setQuality(b.dataset.q);
       root.querySelectorAll('[data-q]').forEach((x) => x.classList.toggle('on', x.dataset.q === b.dataset.q));
@@ -57,7 +71,8 @@ export class Menu {
         <button class="btn ${g.state.creative ? 'on' : ''}" data-m="creative">✨ Isekai God Mode: ${g.state.creative ? 'ON' : 'OFF'}</button>
         <div class="muted" style="font-size:13px">${k.founded ? `👑 ${k.d.name} · Day ${k.d.day} · 👥 ${k.population} · 💰 Treasury ${Math.round(k.d.treasury)}` : '👑 No kingdom yet — raise the banner at the Sovereign Frontier'}<br>⚔ Kills: ${g.player.progress.kills} · Lv.${g.player.level} · Guild ${g.guild.rankName}-Rank · Skills learned: ${g.player.progress.unlocked.length}</div>
         <div class="h2" style="margin-top:8px">Settings</div>
-        <div class="setting"><span>Graphics</span>${this.qualitySeg()}</div>
+        <div class="setting"><span>Graphics Tier</span>${this.qualitySeg()}</div>
+        <div class="setting"><span>Art Style</span>${this.styleSeg()}</div>
         <div class="setting"><span>Master Volume</span><div class="row" style="flex-wrap:nowrap"><input type="range" min="0" max="1" step="0.05" value="${s.master ?? 1}" data-s="master"><button class="btn small ${s.muted ? 'danger' : ''}" data-m="mute">${s.muted ? '🔇 Muted' : '🔊'}</button></div></div>
         <div class="setting"><span>Music</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-s="music"></div>
         <div class="setting"><span>Sound FX</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-s="sfx"></div>
@@ -70,7 +85,8 @@ export class Menu {
         ${[1, 2, 3].map((i) => { const inf = g.state.slotInfo(i); return `<div class="row" style="flex-wrap:nowrap"><span style="flex:1;font-size:12px">Slot ${i}: ${inf ? `${inf.name} Lv.${inf.level}${inf.tier ? ' ✦T' + inf.tier : ''}${inf.kingdom ? ' · ' + inf.kingdom : ''} <span class="muted">${inf.at ? new Date(inf.at).toLocaleString() : ''}</span>` : '<span class="muted">empty</span>'}</span><button class="btn small" data-slot-save="${i}">Save</button>${inf ? `<button class="btn small" data-slot-load="${i}">Load</button>` : ''}</div>`; }).join('')}
         <div class="row"><button class="btn" style="flex:1" data-m="save">💾 Save Now</button><button class="btn" style="flex:1" data-m="export">⬇ Export JSON</button><button class="btn" style="flex:1" data-m="import">⬆ Import JSON</button></div>
         <input type="file" accept=".json,application/json" data-file class="hidden">
-        <button class="btn danger" data-m="reset">↺ New Game</button>
+        <button class="btn gold" data-m="worldsetup">🌍 New World Setup</button>
+        <div class="muted" style="font-size:11px">World: ${g.state.worldMode === 'creative' ? '✨ Creative Sandbox' : '⚔ Story & Survival'}${g.state.setup ? ` · Seed ${g.state.setup.seed} · ${['Peaceful', 'Standard', 'Perilous', 'Calamity', 'Apocalypse'][g.state.setup.threat ?? 1]} · ${g.state.setup.death === 'chrono' ? 'Chrono Regression' : 'Standard Save'}` : ''}</div>
       </div>`;
     this.pause.classList.remove('hidden');
     this.bindQuality(this.pause);
@@ -98,6 +114,7 @@ export class Menu {
         case 'kingdom': g.ui.openKingdom(); break;
         case 'creative': g.setCreative(!g.state.creative); this.open(); break;
         case 'save': g.save(); bus.emit('toast', { text: '💾 Game saved.' }); break;
+        case 'worldsetup': this.pause.classList.add('hidden'); g.ui.worldSetup.open(true); break;
         case 'reset': if (confirm('Start a new reincarnation? Current progress will be erased.')) { g.newGame(g.state.creative ? 'god' : 'new'); } break;
         default: break;
       }

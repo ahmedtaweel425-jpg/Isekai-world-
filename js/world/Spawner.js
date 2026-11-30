@@ -60,7 +60,7 @@ export class Spawner {
     const pl = this.game.player;
     if (!pl) return;
     const inDungeon = !!this.game.dungeon?.active;
-    const maxEnemies = this.game.renderer.qualityName === 'low' ? 14 : this.game.renderer.qualityName === 'medium' ? 22 : 30;
+    const maxEnemies = this.game.renderer.q.maxEnemies || 22;
     this.timer -= dt;
     if (this.timer <= 0) {
       this.timer = 2.2;

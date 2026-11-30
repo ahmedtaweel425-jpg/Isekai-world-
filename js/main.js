@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { GameState } from './core/GameState.js';
+import { GameState, SAVE_KEYS, setActiveWorld } from './core/GameState.js';
 import { Input } from './core/Input.js';
 import { bus } from './core/EventBus.js';
 import { isTouchDevice } from './core/utils.js';
-import { Renderer, QUALITY } from './engine/Renderer.js';
+import { Renderer, QUALITY, TIER_KEYS, TIER_INFO } from './engine/Renderer.js';
 import { Sky } from './engine/Sky.js';
 import { CameraRig } from './engine/CameraRig.js';
 import { Particles } from './engine/Particles.js';
@@ -32,9 +32,11 @@ import { SKILLS } from './skills/SkillDatabase.js';
 import { Player } from './character/Player.js';
 import { AudioEngine } from './audio/AudioEngine.js';
 import { UIManager } from './ui/UIManager.js';
+import { Visuals } from './engine/Visuals.js';
+import { Expansion } from './expansion/Expansion.js';
+import { WorldSetup } from './ui/WorldSetup.js';
 
 const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
-const PARTICLE_MUL = { low: 0.4, medium: 0.75, high: 1 };
 
 class Game {
   async boot() {
@@ -45,12 +47,12 @@ class Game {
     const q = this.state.settings.quality;
     this.canvas = document.getElementById('game');
     this.renderer = new Renderer(this.canvas, q);
-    this.particleMul = PARTICLE_MUL[q];
+    this.particleMul = this.renderer.q.particleMul;
     this.input = new Input(this.canvas);
     this.sky = new Sky(this.renderer.scene);
     this.sky.setShadowSize(this.renderer.q.shadowSize);
     await step(10);
-    this.terrain = new Terrain(this.renderer.scene, this.renderer.qualityName === 'low' ? 240 : 300);
+    this.terrain = new Terrain(this.renderer.scene, this.renderer.q.terrainRes);
     this.rig = new CameraRig(this.renderer.camera, (x, z) => this.world.getHeight(x, z, this.rig.camera.position.y));
     this.fx = new FX(this.renderer.scene, this.renderer.camera, this.rig);
     this.particles = new Particles(this.renderer.scene, this.renderer.q.particles);
@@ -92,6 +94,11 @@ class Game {
     if (!this.inventory.count('potion_hp') && !this.state.hasSave) { this.inventory.add('potion_hp', 5, true); this.inventory.add('taming_charm', 2, true); this.inventory.add('return_scroll', 1, true); }
     await step(85);
     this.ui = new UIManager(this);
+    this.ui.worldSetup = new WorldSetup(this);
+    this.expansion = new Expansion(this);     // Expansion Update 1: origins, realms, races, events
+    this.expansion.applyOrigin();
+    this.visuals = new Visuals(this);
+    this.visuals.applyStyle(this.state.settings.artStyle || 'anime');
     this.renderer.onQuality((qq, name) => this._onQuality(qq, name));
     this._onQuality(this.renderer.q, q);
     this.mode = 'title';
@@ -125,15 +132,17 @@ class Game {
   }
 
   _onQuality(q, name) {
-    this.particleMul = PARTICLE_MUL[name];
+    this.particleMul = q.particleMul;
     this.particles?.setBudget(q.particles);
     this.particles?.setScale(this.renderer.renderer.domElement.height);
     this.sky?.setShadowSize(q.shadowSize);
     this.props?.applyQuality(q);
+    this.visuals?.applyTier(q);
     if (this.world) for (const e of this.world.entities) { e.root.traverse((o) => { if (o.userData.outline) o.visible = q.outline; }); if (e.root.userData.blob) e.root.userData.blob.visible = !q.shadows; }
   }
   newGame(kind) {
-    try { localStorage.removeItem('isekai-chronicles-save-v2'); } catch { /* ignore */ }
+    try { localStorage.removeItem(SAVE_KEYS[kind === 'god' || kind === 'creative' ? 'creative' : 'story']); } catch { /* ignore */ }
+    setActiveWorld(kind === 'god' || kind === 'creative' ? 'creative' : 'story');
     this.noSave = true;
     sessionStorage.setItem('isekai-new', kind);
     location.reload();
@@ -157,9 +166,10 @@ class Game {
     const fps = this._fpsN / this._fpsT; this._fpsT = 0; this._fpsN = 0;
     this._lowCount = fps < 32 ? (this._lowCount || 0) + 1 : 0;
     const q = this.renderer.qualityName;
-    if (this._lowCount >= 2 && q !== 'low' && this.state.settings.autoQuality !== false) {
+    const ti = TIER_KEYS.indexOf(q);
+    if (this._lowCount >= 2 && ti > 0 && this.state.settings.autoQuality !== false) {
       this._lowCount = 0;
-      this.setQuality(q === 'high' ? 'medium' : 'low');
+      this.setQuality(TIER_KEYS[ti - 1]);
       bus.emit('toast', { text: `⚙ Low frame rate detected (${Math.round(fps)} FPS) — graphics lowered automatically.` });
     }
   }
@@ -168,7 +178,7 @@ class Game {
     this.state.saveSettings();
     this.renderer.applyQuality(name);
     this.particles.setScale(this.renderer.renderer.domElement.height);
-    bus.emit('toast', { text: `Graphics: ${name.toUpperCase()}` });
+    bus.emit('toast', { text: `Graphics: ${TIER_INFO[this.renderer.qualityName].name}` });
   }
   setCreative(on) {
     this.state.creative = on;
@@ -272,6 +282,8 @@ class Game {
       this.particles.update(dt);
       this.fx.update(dt, rdt);
       this.sky.update(this.mode === 'play' ? dt : rdt * 0.2, this.player.pos, this.renderer.camera, this.renderer.scene.fog, this.elapsed);
+      this.visuals.update(rdt, this.elapsed);
+      this.expansion.update(dt);
       this.terrain.update(this.elapsed);
       this.builder.update(rdt, this.elapsed);
       if (this.mode === 'title') {

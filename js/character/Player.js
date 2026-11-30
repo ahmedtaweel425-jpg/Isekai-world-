@@ -242,6 +242,7 @@ export class Player extends Entity {
   onDeath() {
     const g0 = this.world.game;
     if (g0.tournament?.onPlayerDown()) return;
+    if (g0.expansion?.onPlayerDeath(this)) return;   // Chrono Regression
     if (g0.divine?.tryPhoenix()) {
       this.alive = true; this.hp = this.maxHp * 0.5; this.invuln = 3;
       this.world.fx.pillar(this.pos, 0xff8030, 3, 40, 1.5);
