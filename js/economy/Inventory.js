@@ -88,7 +88,7 @@ export class Inventory {
     const pl = this.game.player;
     const order = pl.hp / pl.maxHp < 0.99 ? ['potion_hp', 'hi_potion', 'elixir'] : ['potion_mp', 'elixir'];
     for (const id of order) if (this.count(id) > 0) return this.use(id);
-    bus.emit('toast', { text: 'No suitable potions! Brew some at an Alchemy Lab or buy from merchants.' });
+    bus.emit('toast', { text: '🧪 No healing potions left! Brew some at an Alchemy Lab or buy them from a merchant.' });
     return false;
   }
   update(dt) { for (const k of Object.keys(this.buffs)) { this.buffs[k] -= dt; if (this.buffs[k] <= 0) delete this.buffs[k]; } }

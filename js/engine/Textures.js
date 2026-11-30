@@ -160,7 +160,12 @@ export const U = {
 };
 
 const VERT_DECL = 'varying vec3 vWPos;\nvarying vec3 vWNrm;\n';
-const VERT_BODY = '#include <project_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\n  vWNrm = normalize(mat3(modelMatrix) * objectNormal);';
+const VERT_BODY = `#include <project_vertex>
+  #ifdef USE_INSTANCING
+  vWPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vWNrm = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
+  #else
+  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vWNrm = normalize(mat3(modelMatrix) * objectNormal);
+  #endif`;
 const FRAG_COMMON = `uniform sampler2D detailMap;
 uniform sampler2D terrainMap;
 uniform float uTime;

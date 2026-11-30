@@ -45,7 +45,13 @@ export class Visuals {
     // god-ray shafts (Sovereign's Vision and above)
     this.shafts = new THREE.Group();
     const sg = new THREE.CylinderGeometry(0.6, 7, 260, 10, 1, true); sg.translate(0, -130, 0);
-    this.shaftMat = new THREE.MeshBasicMaterial({ color: 0xfff2c8, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
+    // soft volumetric-style beams: bright in the middle of each shaft, fading at its edges and toward the ground
+    this.shaftMat = new THREE.ShaderMaterial({
+      uniforms: { color: { value: new THREE.Color(0xfff2c8) }, opacity: { value: 0.03 } },
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: 'varying vec3 vN; varying vec3 vV; varying float vY; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vY = uv.y; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform vec3 color; uniform float opacity; varying vec3 vN; varying vec3 vV; varying float vY; void main(){ float edge = pow(abs(dot(normalize(vN), normalize(vV))), 3.0); float len = smoothstep(0.0, 0.55, vY) * (1.0 - smoothstep(0.85, 1.0, vY)); gl_FragColor = vec4(color * edge * len * opacity, 1.0); }',
+    });
     for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(sg, this.shaftMat); m.userData.o = new THREE.Vector3((i - 3) * 9, 0, ((i * 37) % 11) - 5); m.frustumCulled = false; this.shafts.add(m); }
     this.shafts.visible = false;
     game.renderer.scene.add(this.shafts);
@@ -84,7 +90,7 @@ export class Visuals {
     U.uRim.value.set(S.rim[0]).multiplyScalar(S.rim[1]);
     U.uDetail.value = S.detail; U.uBrush.value = S.brush; U.uBump.value = S.bump; U.uGlow.value = S.glow;
     g.renderer.renderer.toneMappingExposure = S.exposure;
-    this.shaftMat.color.set(S.shaftColor);
+    this.shaftMat.uniforms.color.value.set(S.shaftColor);
     // shading family swap (toon ↔ PBR) for characters, buildings and terrain
     if (S.family === 'pbr') {
       const f = getMaterialFamily('pbr');
@@ -188,7 +194,7 @@ export class Visuals {
     this.shafts.visible = !!(q.shafts && day && g.mode !== 'title');
     if (this.shafts.visible) {
       const p = g.player.pos, d = sky.sunDir;
-      this.shaftMat.opacity = 0.035 * Math.min(1, d.y * 3) * (this.styleKey === 'grimdark' ? 1.6 : 1);
+      this.shaftMat.uniforms.opacity.value = 0.15 * Math.min(1, d.y * 3) * (this.styleKey === 'grimdark' ? 1.5 : 1);
       for (const m of this.shafts.children) {
         m.position.set(p.x + d.x * 150 + m.userData.o.x, p.y + d.y * 150, p.z + d.z * 150 + m.userData.o.z);
         m.quaternion.setFromUnitVectors(_up, _d.copy(d));

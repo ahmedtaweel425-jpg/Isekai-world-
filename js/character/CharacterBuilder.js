@@ -966,7 +966,7 @@ function animateRig(rig, dt, s) {
   }
   if (rig.aura) {
     rig.aura.material.uniforms.time.value = t;
-    rig.aura.material.uniforms.intensity.value = damp(rig.aura.material.uniforms.intensity.value, s.power ?? 0.25, 4, dt);
+    rig.aura.material.uniforms.intensity.value = damp(rig.aura.material.uniforms.intensity.value, s.power ?? 0.0, 4, dt);
     rig.aura.visible = rig.aura.material.uniforms.intensity.value > 0.02;
   }
 }

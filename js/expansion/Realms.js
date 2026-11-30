@@ -196,12 +196,35 @@ export class Realms {
       const D = { id: 'redgate', name: 'Red Gate — Pocket Dimension', x: at.x, z: at.z, region: 'netheris', level: pl.level + 4, floors: Math.random() < 0.5 ? 1 : 2, theme: 'magma', boss: pick(['golem', 'behemoth', 'lich_king', 'demon_general']), mobs: pick([['imp', 'demon_soldier'], ['skeleton', 'darkmage'], ['wolf', 'orc']]), traps: ['spike', 'fire'] };
       g.dungeon.enter(D);
     });
-    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 2.2, 60, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xff2030, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    pillar.position.y = 30; grp.add(pillar);
-    this.exp.events.push({ t: 120, end: () => grp.removeFromParent() });
+    // soft magic-circle decal on the ground + a swirling crimson vortex inside the ring
+    const decal = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: Realms.tex('circle'), transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, toneMapped: false }));
+    decal.position.y = 0.08; grp.add(decal);
+    const vortex = new THREE.Mesh(new THREE.CircleGeometry(2.35, 40), new THREE.MeshBasicMaterial({ map: Realms.tex('vortex'), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }));
+    vortex.position.y = 3.2; grp.add(vortex);
+    this.exp.events.push({ t: 120, update: (dt) => { vortex.rotation.z -= dt * 2.2; decal.rotation.y += dt * 0.25; }, end: () => grp.removeFromParent() });
     bus.emit('toast', { text: '🟥 Event: A RED GATE has torn open nearby! It closes in 2 minutes.', color: '#ff6070' });
   }
 
+  // canvas textures for the Red Gate: runic magic circle and spiral vortex
+  static tex(kind) {
+    Realms._tex = Realms._tex || {};
+    if (Realms._tex[kind]) return Realms._tex[kind];
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.translate(128, 128);
+    if (kind === 'circle') {
+      const gr = x.createRadialGradient(0, 0, 10, 0, 0, 128); gr.addColorStop(0, 'rgba(255,40,60,.35)'); gr.addColorStop(0.7, 'rgba(255,40,60,.12)'); gr.addColorStop(1, 'rgba(255,40,60,0)');
+      x.fillStyle = gr; x.beginPath(); x.arc(0, 0, 128, 0, 7); x.fill();
+      x.strokeStyle = 'rgba(255,90,100,.9)'; x.lineWidth = 3;
+      for (const r of [112, 96, 60]) { x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); }
+      x.lineWidth = 2; x.beginPath(); for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI * 2 * 2; x.lineTo(Math.cos(a) * 96, Math.sin(a) * 96); } x.stroke();   // hexagram
+      x.font = 'bold 14px serif'; x.fillStyle = 'rgba(255,140,140,.9)'; x.textAlign = 'center';
+      for (let i = 0; i < 16; i++) { x.save(); x.rotate(i / 16 * Math.PI * 2); x.fillText('ᚱᛟᚾᛖᛞᚨᚷ'[i % 7], 0, -101); x.restore(); }
+    } else {
+      for (let i = 0; i < 5; i++) { x.rotate(Math.PI * 2 / 5); const gr = x.createLinearGradient(0, 0, 120, 0); gr.addColorStop(0, 'rgba(255,110,130,.85)'); gr.addColorStop(0.4, 'rgba(220,20,50,.75)'); gr.addColorStop(1, 'rgba(80,0,20,0)'); x.strokeStyle = gr; x.lineWidth = 14; x.beginPath(); for (let t = 0; t < 1; t += 0.02) { const a = t * 3.2, r = t * 124; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.stroke(); }
+      const core = x.createRadialGradient(0, 0, 0, 0, 0, 50); core.addColorStop(0, 'rgba(20,0,10,.95)'); core.addColorStop(1, 'rgba(20,0,10,0)'); x.fillStyle = core; x.beginPath(); x.arc(0, 0, 50, 0, 7); x.fill();
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return (Realms._tex[kind] = t);
+  }
   update(dt) {
     const g = this.game, t = g.elapsed;
     for (const a of this.anims) a(dt, t);

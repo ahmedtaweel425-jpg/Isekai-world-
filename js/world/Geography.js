@@ -38,11 +38,16 @@ function roadDistance(x, z) {
 export const riverX = (z) => 200 + Math.sin(z / 60) * 25 + Math.sin(z / 23) * 6;
 // 0..1 how much of a strait (open water) a point is in the original map
 export function straitMask(x, z) {
-  const L1 = Math.abs(x) + Math.abs(z);
-  const wob = (valueNoise(x * 0.01, z * 0.01, 404) - 0.5) * 22;
-  let m = 1 - smoothstep(14, 34, Math.abs(L1 - 628 + wob));               // diamond around Aurelia
-  if (Math.abs(z) > 560) m = Math.max(m, 1 - smoothstep(14, 34, Math.abs(x + wob * 0.6))); // N & S straits
-  if (Math.abs(x) > 560) m = Math.max(m, 1 - smoothstep(14, 34, Math.abs(z + wob * 0.6))); // E & W straits
+  // organic coastlines: a rounded (not diamond) channel, warped by layered noise, with bays and capes
+  const ang = Math.atan2(z, x);
+  const L1 = Math.abs(x) + Math.abs(z), L2 = Math.hypot(x, z);
+  const shape = L1 * 0.62 + L2 * 0.38 * 1.32;                              // blend diamond → circle
+  const wob = (fbm(x * 0.006 + 3, z * 0.006 - 7, 3, 404) - 0.5) * 70 + Math.sin(ang * 7 + 1.3) * 14;
+  const width = 18 + fbm(x * 0.01, z * 0.01, 2, 77) * 16;                 // channels widen and narrow
+  let m = 1 - smoothstep(width * 0.6, width * 1.6, Math.abs(shape - 650 + wob));
+  const w2 = (fbm(x * 0.008, z * 0.008, 3, 505) - 0.5) * 60;
+  if (Math.abs(z) > 540) m = Math.max(m, 1 - smoothstep(width * 0.6, width * 1.6, Math.abs(x + w2)));   // N & S straits
+  if (Math.abs(x) > 540) m = Math.max(m, 1 - smoothstep(width * 0.6, width * 1.6, Math.abs(z + w2)));   // E & W straits
   return m;
 }
 export function riverMask(x, z) {

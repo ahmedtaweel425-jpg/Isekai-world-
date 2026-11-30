@@ -34,7 +34,12 @@ function glass(g, x, y, z, w, h, colors, ry = 0) {
   const n = colors.length;
   for (let i = 0; i < n; i++) part(g, UNIT.box, colors[i], x + (i - (n - 1) / 2) * (w / n) * Math.cos(ry), y, z - (i - (n - 1) / 2) * (w / n) * Math.sin(ry), w / n - 0.06, h, 0.12, { glow: true, ry });
 }
-function lantern(g, x, y, z) { part(g, UNIT.cyl, 0x2a2a30, x, y - 0.9, z, 0.05, 1.8, 0.05); part(g, UNIT.box, 0x2a2a30, x, y + 0.05, z, 0.4, 0.08, 0.4); part(g, UNIT.box, GLOW, x, y - 0.25, z, 0.3, 0.45, 0.3, { glow: true }); }
+const HEXG = new THREE.CylinderGeometry(1, 1, 1, 6);
+// wall-mounted bracket with a hanging hexagonal mana-crystal lantern
+function lantern(g, x, y, z) {
+  part(g, UNIT.box, 0x24242a, x, y + 0.35, z - 0.25, 0.05, 0.05, 0.55); part(g, UNIT.cyl, 0x24242a, x, y + 0.2, z, 0.015, 0.3, 0.015);
+  part(g, HEXG, 0x24242a, x, y + 0.05, z, 0.2, 0.06, 0.2); part(g, HEXG, 0x9ae8ff, x, y - 0.2, z, 0.14, 0.4, 0.14, { glow: true }); part(g, HEXG, 0x24242a, x, y - 0.43, z, 0.16, 0.05, 0.16);
+}
 function chimney(g, x, y, z, anim, smoke) { part(g, UNIT.box, STONE, x, y, z, 0.9, 2.2, 0.9); part(g, UNIT.box, 0x6a6058, x, y + 1.15, z, 1.05, 0.2, 1.05); if (smoke) smoke.push(V3(x, y + 1.4, z)); void anim; }
 function banner(g, x, y, z, col, crest) { part(g, UNIT.cyl, 0x3a2a20, x, y, z, 0.06, 3.2, 0.06); part(g, UNIT.box, col, x + 0.6, y + 0.6, z, 1.1, 1.8, 0.05); part(g, UNIT.oct, crest, x + 0.6, y + 0.8, z + 0.05, 0.3, 0.38, 0.05, { glow: true }); }
 

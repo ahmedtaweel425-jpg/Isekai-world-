@@ -1,3 +1,4 @@
+import { MeshKit } from '../character/CharacterBuilder.js';
 import * as THREE from 'three';
 import { bus } from '../core/EventBus.js';
 import { pick, rand } from '../core/utils.js';
@@ -8,6 +9,8 @@ import { RaceSystem } from '../character/RaceSystem.js';
 import { Planet } from '../world/Planet.js';
 import { Voyage } from '../world/Voyage.js';
 import { Residents } from '../world/Residents.js';
+import { Cities } from '../world/Cities.js';
+import { CityLife } from '../world/CityLife.js';
 
 // ================================================================================================
 // Expansion Update 1 hub. Everything here hooks into the existing engine from the outside
@@ -56,7 +59,9 @@ export class Expansion {
     this.realms = new Realms(game, this);
     this.planet = game.planet = new Planet(game);      // streamed outer continents & oceans
     this.voyage = new Voyage(game, this);              // ships, airships, warp network
+    this.cities = new Cities(game);                    // dense class-stratified kingdom cities
     this.residents = new Residents(game, this);        // named buildings, residents, bespoke quests
+    this.cityLife = new CityLife(game, this);          // wards, noble rivalry, street life
     this.install();
   }
 
@@ -189,6 +194,8 @@ export class Expansion {
     this.planet.update(dt);
     this.voyage.update(dt);
     this.residents.update(dt);
+    this.cityLife.update(dt);
+    this.cities.update(dt, g.elapsed);
     if (this.buff > 0) this.buff -= dt;
     // chrono snapshots: only in calm moments, never while a boss is near
     this.snapT -= dt;
@@ -228,11 +235,18 @@ export class Expansion {
       bus.emit('toast', { text: '🛒 Event: A wandering merchant has set up camp nearby (90 s).' });
     } else if (kind === 'meteor') this.meteor(at);
     else if (kind === 'shrine') {
-      const m = new THREE.Mesh(new THREE.OctahedronGeometry(1.2, 0), new THREE.MeshBasicMaterial({ color: 0x80ffd0, toneMapped: false }));
-      m.position.copy(at).setY(at.y + 2); g.renderer.scene.add(m);
+      // a grounded stone wayside shrine with a small crystal resting in its niche (no floating gems)
+      const m = MeshKit.root(), { part, UNIT, bake } = MeshKit;
+      part(m, UNIT.box, 0xa8a098, 0, 0.3, 0, 2.2, 0.6, 1.6); part(m, UNIT.box, 0xb8b0a4, 0, 1.4, -0.3, 1.6, 1.8, 0.7);
+      for (const sx of [-0.75, 0.75]) part(m, UNIT.box, 0x9a9288, sx, 1.4, 0.15, 0.25, 1.8, 0.25);
+      part(m, UNIT.box, 0x8a3a3a, 0, 2.45, -0.1, 2.2, 0.25, 1.4); part(m, UNIT.box, 0x8a3a3a, 0, 2.7, -0.1, 1.6, 0.25, 1.0);
+      part(m, UNIT.oct, 0x80ffd0, 0, 1.45, 0.05, 0.22, 0.34, 0.22, { glow: true });
+      for (const sx of [-0.4, 0.4]) part(m, UNIT.cyl, 0xf0e8d0, sx, 0.75, 0.55, 0.06, 0.3, 0.06);
+      bake(m, false); MeshKit.texturize(m);
+      m.position.copy(at); m.rotation.y = Math.atan2(pl.pos.x - at.x, pl.pos.z - at.z); g.renderer.scene.add(m);
       const it = { pos: at, r: 4, label: 'Pray at the Wayside Shrine', kind: 'event', cond: () => m.parent, action: () => { pl.hp = pl.maxHp; pl.mp = pl.maxMp; this.buff = 60; g.fx.pillar(pl.pos, 0x80ffd0, 2, 30, 1); bus.emit('toast', { text: '✨ Blessing of the Wayside Shrine: fully restored, +20% damage for 60 s!', cls: 'levelup' }); m.removeFromParent(); } };
       g.world.interactables.push(it);
-      this.events.push({ t: 120, update: (dt) => { m.rotation.y += dt * 1.5; }, end: () => m.removeFromParent() });
+      this.events.push({ t: 120, end: () => m.removeFromParent() });
       bus.emit('toast', { text: '⛩ Event: A Wayside Shrine has appeared nearby.' });
     } else if (kind === 'redgate') this.realms.spawnRedGate(at);
     else {

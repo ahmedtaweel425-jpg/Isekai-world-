@@ -13,7 +13,8 @@ import { buildTown, NEW_TYPES, NOBLE_HOUSES, findSpot, townPlans } from './Towns
 // a bespoke multi-step quest. Owners appear in person near their doors with a daily routine.
 // ================================================================================================
 const FIRST = ['Mira', 'Aldous', 'Bram', 'Celia', 'Dorian', 'Elsa', 'Finn', 'Greta', 'Hugo', 'Isolde', 'Jorah', 'Kara', 'Leof', 'Maren', 'Nils', 'Orla', 'Piet', 'Quinn', 'Rosalind', 'Soren', 'Tilda', 'Ulric', 'Vesna', 'Wren', 'Yara', 'Zeke', 'Hikari', 'Ren', 'Sakura', 'Takeshi', 'Yuki', 'Aiko', 'Kaede', 'Riku'];
-const SUR = { aurelia: ['Thorne', 'Ashford', 'Brightwater', 'Hale', 'Marlowe', 'Penrose', 'Whitlock'], sylvanor: ['Leafsong', 'Moonbrook', 'Silverbough', 'Dawnpetal', 'Fernwhisper'], valkorath: ['Ironfist', 'Coalbeard', 'Stonehammer', 'Emberforge', 'Deepdelver'], netheris: ['Nightshade', 'Grimm', 'Vex', 'Ashveil', 'Duskbane'], frontier: ['Redfield', 'Oakheart', 'Plowright'], wilds: ['Millbrook', 'Hearth', 'Fairwind', 'Tanner', 'Cobb'], dragon: ['Stormcrest', 'Galewing', 'Saltmane'], calamity: ['Wrecker', 'Vinecutter', 'Ruinseeker'] };
+const TRADES = ['Cobbler', 'Weaver', 'Potter', 'Glassblower', 'Tanner', 'Candlemaker', 'Jeweler', 'Bookbinder', 'Cooper', 'Carpenter', 'Clockmaker', 'Dyer', 'Baker', 'Brewer', 'Mason'];
+const SUR = { aurelia: ['Thorne', 'Ashford', 'Brightwater', 'Hale', 'Marlowe', 'Penrose', 'Whitlock', 'Kestrel', 'Lowell', 'Rowntree', 'Vance', 'Holloway', 'Sterling', 'Quill', 'Fairchild', 'Dunmore', 'Everly', 'Graves'], sylvanor: ['Leafsong', 'Moonbrook', 'Silverbough', 'Dawnpetal', 'Fernwhisper'], valkorath: ['Ironfist', 'Coalbeard', 'Stonehammer', 'Emberforge', 'Deepdelver'], netheris: ['Nightshade', 'Grimm', 'Vex', 'Ashveil', 'Duskbane'], frontier: ['Redfield', 'Oakheart', 'Plowright'], wilds: ['Millbrook', 'Hearth', 'Fairwind', 'Tanner', 'Cobb'], dragon: ['Stormcrest', 'Galewing', 'Saltmane'], calamity: ['Wrecker', 'Vinecutter', 'Ruinseeker'] };
 const INNS = ['The Prancing Wyvern', 'The Drunken Slime', 'Golden Griffin Inn', 'The Moonlit Tankard', 'The Sleeping Dragon', 'The Hero\'s Rest', 'The Wandering Goblin', 'The Rusty Halberd', 'Starfall Lodge', 'The Salty Kraken', 'The Last Lantern'];
 const WARES = ['Fruit', 'Spice', 'Fish', 'Bread', 'Trinket', 'Herb', 'Cheese', 'Silk'];
 // type → [building-name pattern, role, service]
@@ -26,6 +27,8 @@ const TYPES = {
   guildhq: ['Adventurer\'s Guild Hall', 'Guild Master', 'guild'], tower: ['Arcane Tower of {T}', 'Court Magus'], castle: ['Royal Castle of {T}', 'Royal Seat', 'royal'],
   throneHall: ['Royal Throne Hall', 'Royal Seat', 'royal'], dwarfHall: ['Dwarven Hall of {T}', 'Hall Thane'], citadel: ['Obsidian Citadel', 'Demon Castellan'],
   spiritTree: ['Spirit World-Tree', 'Tree Warden'], fortress: ['Warrior Fortress', 'Fortress Captain'], obsidianTower: ['Obsidian Spire', 'Spire Keeper'],
+  citizen_home: ['{S} House', 'Townsfolk'], workshop: ['{S} Workshop', 'Artisan', 'shop'], noble_house: ['{S} Townhouse', 'Lesser Noble'],
+  royal_hall: ['Royal Hall of {T}', 'Royal Steward'], royal_keep: ['Royal Keep of {T}', 'Keep Castellan'],
   windmill: ['{S} Windmill', 'Miller'], barracks: ['{T} Barracks', 'Garrison Sergeant'], estate: ['{H} Estate', 'Noble'], alchemy: ['{F}\'s Apothecary', 'Alchemist', 'alchemy'],
 };
 const LOOK = {
@@ -50,6 +53,7 @@ export class Residents {
     this.towns = [...Object.values(REGIONS).map((R) => ({ name: R.short || R.name, region: R.key, x: R.x, z: R.z })), ...VILLAGES.map((V) => ({ name: V.name, region: 'wilds', x: V.x, z: V.z })), { name: 'Stormwatch', region: 'dragon', x: 1880, z: -120 }, { name: 'Wreckers\' Landing', region: 'calamity', x: -120, z: 1640 }];
     this.buildTowns();
     this.register();
+    this.adoptMerchants();
     this.plate = document.createElement('div'); this.plate.className = 'building-plate'; document.getElementById('ui-root').appendChild(this.plate);
     this.qEl = document.createElement('div'); this.qEl.className = 'rq-list';
     bus.on('kill', (e) => this.onKill(e));
@@ -99,15 +103,33 @@ export class Residents {
       const pick = (a) => a[Math.floor(rng() * a.length)];
       const o = { F: pick(FIRST), S: pick(SUR[region] || SUR.wilds), W: pick(WARES), T: p.town || town?.name || 'the Wilds', I: pick(INNS), H: p.noble?.name || '' };
       let owner = `${o.F} ${o.S}`, role = fill(T[1], o);
+      // no two buildings in a town share a name: fall back to trade / first-name variants
+      let bname = fill(T[0], o);
+      if (this._names?.has(bname)) { const tr = pick(TRADES); if (p.type === 'workshop') { bname = `${o.S} ${tr}'s Workshop`; role = tr; } else bname = `${o.F} ${o.S}'s ${bname.split(' ').slice(1).join(' ') || 'House'}`; }
+      for (let k = 2; this._names?.has(bname); k++) bname = bname.replace(/( No\. \d+)?$/, ` No. ${k}`);
+      (this._names ||= new Set()).add(bname);
       if (p.noble) { owner = p.noble.lord; role = p.noble.title; }
       else if (T[2] === 'royal') { const R = REGIONS[region]; owner = R?.ruler || 'The Crown'; }
       else if (p.type === 'guildhq') owner = `Guild Master ${o.F} ${o.S}`;
       const yaw = p.yaw || 0, half = (p.def?.d || 6) * (p.scale || 1) / 2;
       const door = V3(p.x + Math.sin(yaw) * (half + 1.6), 0, p.z + Math.cos(yaw) * (half + 1.6)); door.y = this.game.terrain.getHeight(door.x, door.z);
-      const rec = { id, p, type: p.type, name: fill(T[0], o), owner, role, service: T[2] || null, region, town: p.town || town?.name || 'the Wilds', door, x: p.x, z: p.z, size: Math.max(p.def?.w || 6, p.def?.d || 6) * (p.scale || 1), noble: p.noble, rng: rng() };
+      const rec = { id, p, type: p.type, name: bname, owner, role, service: T[2] || null, region, town: p.town || town?.name || 'the Wilds', door, x: p.x, z: p.z, size: Math.max(p.def?.w || 6, p.def?.d || 6) * (p.scale || 1), noble: p.noble, rng: rng() };
       rec.quest = this.makeQuest(rec);
       this.records.push(rec); this.byId.set(id, rec);
       if (T[2] !== 'royal') this.game.world.interactables.push({ pos: door, r: 3.2, label: `Visit ${rec.name}`, kind: 'building', action: () => this.visit(rec) });
+    }
+  }
+  // a stall's sign, nameplate and the merchant standing at it must agree: adopt nearby merchant NPCs
+  adoptMerchants() {
+    const used = new Set();
+    for (const rec of this.records.filter((r) => r.type === 'stall' || r.type === 'market')) {
+      let best = null, bd = 14;
+      for (const e of this.game.world.entities) if (e.kind === 'npc' && e.role === 'merchant' && !used.has(e)) { const d = Math.hypot(e.pos.x - rec.x, e.pos.z - rec.z); if (d < bd) { bd = d; best = e; } }
+      if (!best) continue;
+      used.add(best);
+      const owner = best.name.replace(/^Merchant\s+/, ''), first = owner.split(' ')[0];
+      rec.owner = owner; rec.name = rec.name.replace(/^\S+'s/, `${first}'s`); rec.npc = best;
+      best.custom = () => this.visit(rec);
     }
   }
   discount() { return Math.min(0.15, this.d.disc || 0); }
@@ -208,6 +230,7 @@ export class Residents {
     }
     // courier hand-off: this resident may be someone's delivery target
     for (const [id, s] of Object.entries(this.d.q)) if (s.to === rec.id && !s.step) { const from = this.byId.get(id); opts.push({ label: `📦 Deliver ${from?.owner}'s parcel`, cls: 'primary', fn: () => { s.step = 1; this.d.friend[rec.id] = Math.min(100, (this.d.friend[rec.id] || 0) + 10); D.show(who, `Ah… from ${from?.owner}? I'll take it from here. Tell them it arrived safely.`, []); } }); }
+    for (const o of this.extraOptions?.(rec, who) || []) opts.push(o);      // CityLife: noble deals, etc.
     opts.push({ label: '💬 Chat', fn: () => D.show(who, this.chatLine(rec), []) });
     const greet = rec.noble ? `You stand before ${rec.noble.name}. ${rec.owner}, ${rec.role}, regards you coolly.` : `Welcome to <b>${rec.name}</b>!`;
     D.show(who, `${greet}<br><span class="muted">Friendship:</span> ${this.hearts(rec)}`, opts);
@@ -239,7 +262,7 @@ export class Residents {
     const near = this.records.filter((r) => r.service !== 'royal' && Math.hypot(r.x - p.x, r.z - p.z) < 60).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, g.touchActive ? 5 : 10);
     const want = new Set();
     for (const r of near) {
-      const out = day || r.service === 'inn' || r.noble;      // homeowners go indoors at night
+      const out = (day || r.service === 'inn' || r.noble) && !r.npc;   // homeowners go indoors at night; adopted merchants already stand there
       if (out) want.add(r.id);
       if (r.noble) { want.add(r.id + '#g0'); want.add(r.id + '#g1'); }
     }

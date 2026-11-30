@@ -30,6 +30,8 @@ export class Voyage {
     this.d = exp.d;
     this.v = null;
     this.harbors = [];
+    // coastlines are organic, so snap every route waypoint to the nearest deep-enough water
+    for (const R of Object.values(ROUTES)) if (!R.snapped) { R.pts = R.pts.map((q) => this.wet(q)); R.snapped = true; }
     this.skipBtn = document.createElement('button');
     this.skipBtn.className = 'btn gold voyage-skip hidden'; this.skipBtn.textContent = '⏩ Faster';
     this.skipBtn.onclick = () => { if (this.v) this.v.fast = !this.v.fast; this.skipBtn.textContent = this.v?.fast ? '▶ Normal' : '⏩ Faster'; };
@@ -44,6 +46,12 @@ export class Voyage {
       const L = this.landing(ROUTES[k].pts.at(-1), ROUTES[k].land);
       exp.realms.gate(L.clone().add(V(6, 0, 0)), 0x9ae8ff, `Spatial Warp Gate · ${ROUTES[k].name}`, () => this.warpMenu());
     }
+  }
+  wet(p) {
+    const T = this.game.terrain;
+    if (T.getHeight(p.x, p.z) < -3) return p;
+    for (let r = 6; r <= 160; r += 6) for (let a = 0; a < Math.PI * 2; a += 0.3) { const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (T.getHeight(x, z) < -3) return V(x, z); }
+    return p;
   }
   // nearest dry land on the line from a sea point toward a continent centre
   landing(from, toward) {

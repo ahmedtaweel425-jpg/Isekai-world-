@@ -494,7 +494,7 @@ export class Player extends Entity {
     this.applyPhysics(dt);
     this.root.rotation.y = this.facing;
     this.moveAmt = clamp(this.curSpeed / this.speed, 0, 1.4);
-    const auraPower = this.ult >= 100 ? 0.9 : this.creative ? 0.55 : (this.action && !this.actionData ? 0.8 : 0.18);
+    const auraPower = this.ult >= 100 ? 0.6 : (this.action && !this.actionData ? 0.7 : this.creative ? 0.08 : 0.0);   // aura only flares when casting or ult-ready
     if (this.mounted && this.mountRig) {
       const air = this.pos.y - this.world.getHeight(this.pos.x, this.pos.z) > 0.8;
       this.mountRig.animate(dt, { move: Math.min(1, this.moveAmt), speed: this.curSpeed / (this.mountInfo.speed || 1), grounded: true, flying: this.mountInfo.kind === 'fly' && air, action: this.actionData ? 'stab' : null, actionT: this.actionT });

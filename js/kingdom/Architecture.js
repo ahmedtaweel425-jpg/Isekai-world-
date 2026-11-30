@@ -314,9 +314,18 @@ export function buildStructure(type, seed = 1, level = 1, opts = {}) {
       break;
     }
     case 'lamp': {
-      part(g, UNIT.cyl, 0x2a2a30, 0, 2, 0, 0.1, 4, 0.1);
-      part(g, UNIT.box, 0x2a2a30, 0, 4.1, 0, 0.6, 0.15, 0.6);
-      part(g, UNIT.sphere, 0xffe0a0, 0, 3.75, 0, 0.25, 0.3, 0.25, { glow: true, boost: 1.5 });
+      const IRON = 0x24242a, HEXG = new THREE.CylinderGeometry(1, 1, 1, 6);
+      part(g, UNIT.box, 0xb8b0a4, 0, 0.3, 0, 0.7, 0.6, 0.7); part(g, UNIT.box, 0x9a9288, 0, 0.65, 0, 0.5, 0.1, 0.5);
+      part(g, UNIT.cyl, IRON, 0, 2.3, 0, 0.07, 3.3, 0.07);
+      for (let i = 0; i < 4; i++) part(g, UNIT.cyl, IRON, 0, 1 + i * 0.12, 0, 0.12 - i * 0.015, 0.06, 0.12 - i * 0.015);
+      // curved arm (shepherd's crook) built from short tilted segments
+      for (let i = 0; i < 6; i++) { const a = i / 5 * Math.PI * 0.75, r = 0.45; part(g, UNIT.cyl, IRON, Math.sin(a) * r, 3.95 + Math.cos(a) * r - r + 0.45, 0, 0.05, 0.28, 0.05, { rz: -a }); }
+      part(g, UNIT.oct, IRON, 0, 4.5, 0, 0.09, 0.14, 0.09);
+      part(g, UNIT.cyl, IRON, 0.62, 3.55, 0, 0.015, 0.45, 0.015);
+      part(g, HEXG, IRON, 0.62, 3.3, 0, 0.24, 0.07, 0.24); spike(g, UNIT.cone, IRON, V(0.62, 3.33, 0), V(0, 1, 0), 0.22, 0.22);
+      part(g, HEXG, 0x9ae8ff, 0.62, 3.0, 0, 0.17, 0.48, 0.17, { glow: true, boost: 1.3 });
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.PI / 6; part(g, UNIT.box, IRON, 0.62 + Math.cos(a) * 0.19, 3.0, Math.sin(a) * 0.19, 0.025, 0.52, 0.025); }
+      part(g, HEXG, IRON, 0.62, 2.72, 0, 0.19, 0.06, 0.19); part(g, UNIT.oct, 0x9ae8ff, 0.62, 2.6, 0, 0.06, 0.1, 0.06, { glow: true });
       break;
     }
     case 'wallSeg': {

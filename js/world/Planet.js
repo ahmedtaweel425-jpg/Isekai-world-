@@ -231,7 +231,8 @@ export class Planet {
       const g = this.game, c = M.cv.getContext('2d'), W = M.cv.width;
       c.drawImage(this.canvas, 0, 0, W, W); M.hits = [];
       c.textAlign = 'center'; c.textBaseline = 'middle';
-      for (const C of CONTINENTS) { const [x, y] = M.toMap(C.x, C.z); c.font = '900 15px sans-serif'; c.fillStyle = '#000'; c.fillText(C.name, x + 1, y + 1); c.fillStyle = C.color; c.fillText(C.name, x, y); }
+      M.rects = [];
+      for (const C of CONTINENTS) { const [x, y] = M.toMap(C.x, C.z); M.label(c, x, y, C.name, '900 13px sans-serif', C.color); }
       for (const H of g.expansion?.voyage?.harbors || []) { const [x, y] = M.toMap(H.x, H.z); c.font = '16px sans-serif'; c.fillText(H.air ? '🎈' : '⚓', x, y); }
       const p = g.player.pos, [px, py] = M.toMap(p.x, p.z);
       c.fillStyle = '#fff'; c.beginPath(); c.arc(px, py, 6, 0, 7); c.fill(); c.strokeStyle = '#000'; c.stroke();
