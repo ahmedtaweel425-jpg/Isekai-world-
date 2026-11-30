@@ -255,7 +255,7 @@ class Game {
         else if (input.pressed('creativePanel')) this.ui.creative.toggle();
         else if (input.pressed('map')) this.ui.openMap();
         else if (input.pressed('inventory')) this.ui.openInventory();
-        else if (input.pressed('journal')) this.ui.openGuild('active');
+        else if (input.pressed('journal')) { if (this.ui.openJournal) this.ui.openJournal(); else this.ui.openGuild('active'); }
         else if (input.pressed('party')) this.ui.openParty();
         else if (input.pressed('kingdom')) this.ui.openKingdom();
       } else if ((this.mode === 'paused' || this.mode === 'creator') && input.pressed('menu') && !this.ui.creator.isNew) {

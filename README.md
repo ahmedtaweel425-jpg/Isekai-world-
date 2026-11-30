@@ -11,6 +11,15 @@ python3 -m http.server 8000      # any static server works
 ```
 ES modules need to be served over HTTP; opening `index.html` directly with `file://` won't work. Three.js r160 is bundled in `vendor/` so the game runs offline; if that copy is missing, it loads from the jsDelivr CDN instead.
 
+## Expansion Update 7 — Progressive Locks, the Grand Quest Tome & the Grimoire
+- **Earn every power:** a new Story world starts with only your first class skill. Each of the 1,590 skills has one requirement: either a level milestone between Lv 2 and Lv 1000 (more than 1,000 skills), or a trial (≈550 skills). Trials ask you to land combo hits with a weapon type, hunt a monster type, clear a specific dungeon, defeat a specific boss, own a number of artifacts, or reach a bond chapter with a heroine. Skills unlock the moment you qualify, with a banner, and are saved.
+- **Class evolution trials:** tier 2 needs Lv 30, 400 combo hits with your class weapon and 2 cleared dungeons. Tier 3 needs Lv 70, a World Boss defeated and 5 artifacts.
+- **Locked features:** Squad Combo Ultimate, heroine banquets, artifact slots 2 and 3, and Dual-Class Fusion each have their own requirement. Skill slots, the ultimate, kingdom founding and the Forbidden Circle are listed alongside them.
+- **📖 Grand Quest Tome (J, the 📖 button or the pause menu):** 2,300+ individually tracked quests in 6 tabs: Main Story, Player Handbook, Heroine Bonds, Kingdom & Guild, Power & Lv 1000, and Side Quests & Bounties (1,200+). It has search, filters (Active / Done / Pinned / 🔓 Unlocks) and pages. Quests linked to a locked skill, evolution or feature say exactly what they unlock and what it needs. Completing a quest gives XP and gold.
+- **📌 HUD quest tracker:** pin up to 3 quests to see their goal, explanation and a live progress bar while you play. Show or hide it with the 📌 button or **H**; mounting moved to **Shift+H** (the RIDE button on mobile is unchanged).
+- **Encyclopedia:** a ⚔ Classes tab covering every class's role, stats, weapon, signature skills and all 3 evolution tiers with their trials, and a 📚 Skill Grimoire of all 1,590 skills, filterable by class, element, shape and locked/unlocked. Each entry shows base power, mana, cooldown, range and, if locked, the requirement and the linked quest ID.
+- The old 📖 skill-loadout button is now 🎛 (still on G).
+
 ## Expansion Update 6 — Procedural Sound & Adaptive Music
 - **No audio files at all:** every sound and every note is synthesised live with the Web Audio API. Audio unlocks on your first tap, click or key press.
 - **🔊 button** in the top bar on every edition: master, music and effects sliders, mute, and the name of the current theme.
@@ -92,7 +101,7 @@ The repository includes `.github/workflows/pages.yml`. Push to a `main` branch o
 | LMB attack (3-hit combo) · RMB/Q parry · Shift dash (hold to sprint) · Space jump | ATK · PARRY · DASH · JUMP buttons |
 | 1–6 skills · R ultimate · Tab lock-on | 6 skill buttons · ULT · LOCK |
 | E interact/talk/gather · F tame · H mount · Z potion · M map · I bag · J quests · P party · U kingdom | USE · RIDE · 🧪 buttons |
-| N Heroines & Fates · G Grimoire · C character · B God Mode panel · V fly · Ctrl/X descend · Esc menu | HUD buttons (top right) |
+| N Heroines & Fates · J Quest Tome · H tracker · Shift+H mount · G Skill Loadout · C character · B God Mode panel · V fly · Ctrl/X descend · Esc menu | HUD buttons (top right) |
 
 ## Architecture
 ```

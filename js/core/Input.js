@@ -2,7 +2,8 @@
 const BINDINGS = {
   forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   attack: ['Mouse0'], parry: ['Mouse2', 'KeyQ'], dash: ['ShiftLeft', 'ShiftRight'], jump: ['Space'],
-  ult: ['KeyR'], lock: ['Tab', 'KeyT', 'Mouse1'], menu: ['Escape'], grimoire: ['KeyG', 'KeyK'], party: ['KeyP'], inventory: ['KeyI'], map: ['KeyM'], journal: ['KeyJ'], kingdom: ['KeyU'], tame: ['KeyF'], mount: ['KeyH'], potion: ['KeyZ'],
+  ult: ['KeyR'], lock: ['Tab', 'KeyT', 'Mouse1'], menu: ['Escape'], grimoire: ['KeyG', 'KeyK'], party: ['KeyP'], inventory: ['KeyI'], map: ['KeyM'], journal: ['KeyJ'], kingdom: ['KeyU'], tame: ['KeyF'], mount: [],   // Shift+H (Expansion 7: H toggles the quest tracker)
+  potion: ['KeyZ'],
   creator: ['KeyC'], creativePanel: ['KeyB'], fly: ['KeyV'], descend: ['ControlLeft', 'KeyX'], interact: ['KeyE'],
   skill1: ['Digit1'], skill2: ['Digit2'], skill3: ['Digit3'], skill4: ['Digit4'], skill5: ['Digit5'], skill6: ['Digit6'],
 };

@@ -465,3 +465,23 @@ body:not(.touch-mode).in-legion .boss-bar { top: 136px; }
 .audio-pop.hidden { display: none; }
 .audio-pop label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .audio-pop input[type=range] { width: 120px; }
+
+/* Expansion 7 — quest tracker column & Tome */
+.trk-col { position: absolute; left: max(14px, env(safe-area-inset-left)); top: 170px; width: min(280px, 40vw); display: flex; flex-direction: column; gap: 5px; pointer-events: none; }
+.trk-col .quest-tracker { position: static; width: auto; }
+.tome-tracker { display: flex; flex-direction: column; gap: 5px; font-size: 12px; text-shadow: 0 1px 3px #000; pointer-events: auto; }
+.tome-tracker .tq { background: rgba(10,6,30,.62); border-left: 3px solid #7affc8; padding: 5px 8px; border-radius: 5px; }
+.tome-tracker .tq-h { display: flex; justify-content: space-between; gap: 6px; }
+.tome-tracker .tq-h b { color: #7affc8; }
+.tome-tracker .tq-x { cursor: pointer; color: #ff90a0; padding: 0 4px; }
+.tome-tracker .tq-d { color: #e8e4f8; margin: 2px 0; line-height: 1.3; }
+.tq-u { color: #ffd36a !important; }
+.tq-bar { height: 11px; margin: 3px 0 0; }
+.tq-bar > i { background: linear-gradient(90deg, #2a9a7a, #7affc8); }
+.tq-bar > span { font-size: 9px; line-height: 10px; }
+.tome-head { margin-bottom: 8px; gap: 6px; }
+.tome-head select { max-width: 130px; }
+.tq-card .t { font-size: 13px; }
+body.touch-mode .trk-col { width: min(220px, 32vw); top: 150px; }
+body.touch-mode .tome-tracker { font-size: 10.5px; }
+@media (max-width: 760px) { .trk-col { top: 150px; } }
