@@ -1,0 +1,75 @@
+# DEV NOTES — Isekai Chronicles (handoff for the next session)
+
+Read this first. It explains how the game is put together, how to test and deploy it, the conventions to keep, and what is still open. The owner doesn't write code and speaks Arabic. Reply in simple Arabic, and confirm in plain words what changed and what didn't.
+
+## Basics
+- A 3D anime isekai RPG in **Three.js r160** (bundled at `vendor/three.module.js`, with a CDN fallback). Plain ES modules, **no build step**. All models, textures and audio are procedural (code-generated); there are no asset files.
+- `vendor/jsm/` holds the post-processing modules for Bloom (EffectComposer, UnrealBloomPass, OutputPass…), copied from the three@0.160.0 npm package.
+- **Live:** https://ahmedtaweel425-jpg.github.io/Isekai-world-/ (GitHub Pages).
+- **Deploy:** push to `main`. `.github/workflows/pages.yml` uses separate build and deploy jobs. If deploy fails with "No artifacts named github-pages", that's a GitHub glitch: push an empty commit and try again.
+- Git identity used so far: `ahmedtaweel425-jpg` / `355379345+ahmedtaweel425-jpg@users.noreply.github.com`.
+
+## How to test (headless Playwright)
+- `python3 -m http.server 8765` in the repo root, then use Playwright with `?edition=mobile` (viewport 830×300, `hasTouch`, `isMobile`) or `?edition=pc` (960×540).
+- **The PC edition is very slow in headless (no GPU).** Use `setDefaultTimeout(240000)` and trigger clicks through `page.evaluate(() => el.click())`.
+- Start flow: `[data-t=setup]` → (optional `.ws-card[data-k=creative]`) → `[data-go]` → wait for `game.mode === 'creator'` → `[data-act=confirm]`.
+- `window.game` exposes everything: `game.expansion.*`, `game.player`, `game.ui`, and so on.
+- Check draw calls with `game.renderer.renderer.info.render.calls`. **Mobile Lite must stay under ~300.**
+
+## Architecture
+**Original core** (`main.js`, `World`, `Player`, `Landmarks`, `Kingdom`, `Guild`, `Bosses`, `Dungeon`…): 1.8 km map, 4 kingdoms plus the Frontier, 1,536 generated skills (`element:form:modifier`) plus `u_*` ultimates.
+
+**Expansion layer: everything new hooks in from outside.** It's created in `js/expansion/Expansion.js` (constructed in `main.js` after the UI). It mostly works by **wrapping existing methods** (monkey-patching) rather than editing core files. Expansion owns:
+
+| Module | What it does |
+|---|---|
+| `core/Progression.js` | Story "zero to hero": 1 skill at start, skill slots unlock at Lv 1/3/6/10, unregistered guild, kingdom at Lv 15 + Guild D |
+| `core/GameState.js` | Separate Story / Creative saves (`SAVE_KEYS`), seeded `Math.random` from the world seed, extra save keys (`setup`, `expansion`) |
+| `core/Edition.js` | PC Ultra / Mobile Lite (`?edition=`). Sets the renderer `overlay` and `dprCap` |
+| `ui/WorldSetup.js` | New World Setup wizard (mode, art style, graphics tier, origin, death law, threat, seed) |
+| `engine/Renderer.js` | 5 named graphics tiers: mortal, adventurer, noble, sovereign, god (`QUALITY`, `normTier`) |
+| `engine/Textures.js` | Procedural triplanar detail textures, shared uniforms `U`, material families (toon / pbr), terrain patterns, water ripples, rim light |
+| `engine/Visuals.js` | 5 art styles, Bloom, sun shafts, water, PC grass field (40k blades), camera far plane follows fog, character draw distance |
+| `character/RaceSystem.js` | 12 races including True Dragon tiers, half-breeds, racial evolution, moon frenzy, vampire sun/night |
+| `character/ClassSystem.js` | 8 classes (+ronin, dragoon), Job Awakening (Lv 30/70), Dual-Class Fusion (Lv 50), Mana Core, magic circles; `ClassUI` (K) |
+| `character/Squad.js` | Recruit residents (50+ friendship) as companions; Combo Ultimate |
+| `expansion/Realms.js` | Sky Realm + Dragon Lord, Pantheon, 7-layer Abyss, Red Gates, warp gates |
+| `world/Geography.js` | Organic straits splitting the core into continents, Aurelia river, ocean coasts, outer continents (Dragon Archipelago, Calamity) |
+| `world/Planet.js` | Streams 256 m terrain chunks outside the core map; planet map; outer monsters; storms |
+| `world/Voyage.js` | Ships and airships, harbors, warp network |
+| `world/Townscape.js` | New buildings (scroll shop, tailor, auction, stables, inn, cottage, noble estates) + `findSpot` |
+| `world/Cities.js` | Dense class-stratified cities (5 styles × 8 templates × 3 variants), no-twin layout, **InstancedMesh per variant**; braziers |
+| `world/Residents.js` | Names/owners/roles for every building, nameplates, NPC routines, friendship, bespoke quests, discounts, clues. `extraOptions` hook chain |
+| `world/CityLife.js` | Gated noble/royal wards, noble house rivalry (Vane/Lumina/Draven), pickpockets, carriages, Red Gate panic |
+| `world/Factions.js` | Mage Tower / Holy Church / Shadow Syndicate, bounties, tavern rumours (Y) |
+| `kingdom/Royal.js` | Royal Governance (O): rule styles, trials, espionage, vassals, marriage, war |
+| `kingdom/Legion.js` | Legion siege battles (instanced armies, dragon riders, orders) |
+| `economy/Artifacts.js` | 50 artifacts F–SSS, sources, effects, vault (L) |
+| `world/CombatFeel.js` | Skill clash QTE, boss shield gauges, siege deploys to War Plains |
+
+### Hook points (minimal edits in core files)
+- `Player.onDeath` → `game.expansion.onPlayerDeath()` (artifact revive, then Chrono Regression).
+- `main.js` loop → `visuals.update` and `expansion.update`.
+- `CharacterBuilder` → `BUILD_HOOK` (race/class looks), `UNIT.tri` (gable prisms), `MeshKit.texturize` (buildings use the struct material plus ink outlines).
+- `Companions.Party` constructor re-registers recruited heroes from `party.d.heroes`.
+- `InventoryUI.prices` adds `residents.discount()`.
+- `HUD.drawMinimap` uses `planet.mapInfo` plus `residents.targets()`. The other systems chain onto `targets`.
+
+## Conventions
+- Write new features as **new modular files** hooked through Expansion. Don't rebuild the world.
+- New buildings go through `MeshKit` parts → `bake` → `texturize` (or instanced, as in Cities).
+- Windows extend `ui/Window.js` (tabs + `renderBody`) and get pushed into `game.ui.windows`.
+- Persistent state lives under `state.expansion` (`exp.d.*`) or `state.progress`. **Keep it JSON-safe:** no entity references (use a runtime `Map` instead).
+- Keep Mobile Lite cheap: instancing, lazy spawning, nothing new that adds draw calls per frame.
+
+## What the user asked for and was told is still open
+- The 6-continent world is smaller than asked: the whole planet is about 5.6 km, not 6 km per continent.
+- Buildings can't be entered; you talk to people at the door.
+- The Dragon Lord fight is sealed until Lv 999 (dialogue and blessing only).
+- Regional kingdoms have about 20–25 new city buildings each (the target was ~40).
+- Class skills reuse the skill library's VFX. Unique ones: archer arrows and magic circles.
+- Legion battles happen where the player stands (or on the War Plains when started in a town).
+- The user mentioned a "standalone white doorframe near Thorne Cottage", but it was never found.
+
+## Request history (for context)
+1. Mobile HUD → 2. zero-to-hero start + visuals → Expansion 1 (world setup, styles, tiers, races, realms) → world rebuild (continents, ships, towns, residents, quests) → gables, throne hall, Dual Edition → living cities (wards, rivalry, lanterns, map) → Expansion 2 (classes, governance, legion, factions) → Expansion 3 (artifacts, clashes, shields, squad). **The user's 4th command is next.**
