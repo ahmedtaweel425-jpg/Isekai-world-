@@ -1,4 +1,5 @@
 import { SAVE_KEYS, setActiveWorld } from '../core/GameState.js';
+import { EDITIONS, switchEdition } from '../core/Edition.js';
 import { ART_STYLES, STYLE_KEYS } from '../engine/Visuals.js';
 import { TIER_KEYS, TIER_INFO } from '../engine/Renderer.js';
 import { el } from '../core/utils.js';
@@ -20,7 +21,8 @@ export class Menu {
       ${this.hasWorld('story') ? '<button class="btn primary" data-t="cont-story">▶ Continue Story & Survival</button>' : ''}
       ${this.hasWorld('creative') ? '<button class="btn" data-t="cont-creative">✨ Continue Creative Sandbox</button>' : ''}
       <button class="btn gold" data-t="setup">🌍 New World Setup</button>
-      <div class="row" style="justify-content:center;margin-top:10px">${this.qualitySeg()}</div>
+      <div class="row" style="justify-content:center;margin-top:10px">${this.editionSeg()}</div>
+      <div class="row" style="justify-content:center;margin-top:6px">${this.qualitySeg()}</div>
       <div class="title-foot">Expansion 1 · World Setup · 5 Art Styles · 12 Races & True Dragons · Sky Realm · 7-Layer Abyss — all visuals & audio procedurally generated.</div>`;
     this.title.classList.remove('hidden');
     this.bindQuality(this.title);
@@ -35,6 +37,10 @@ export class Menu {
       else { setActiveWorld(mode); g.reloadToContinue(); }
     }));
   }
+  editionSeg() {
+    const cur = this.game.edition?.key;
+    return `<div class="seg edition-seg">${Object.values(EDITIONS).map((E) => `<button class="${cur === E.key ? 'on' : ''}" data-edition="${E.key}" title="${E.desc}">${E.icon} ${E.name}</button>`).join('')}</div>`;
+  }
   hasWorld(m) { try { return !!localStorage.getItem(SAVE_KEYS[m]); } catch { return false; } }
   styleSeg() {
     const cur = this.game.visuals?.styleKey;
@@ -46,6 +52,10 @@ export class Menu {
     return `<div class="seg tiers" data-quality>${TIER_KEYS.map((k) => `<button class="${cur === k ? 'on' : ''}" data-q="${k}" title="${TIER_INFO[k].desc}">${TIER_INFO[k].name}</button>`).join('')}</div>`;
   }
   bindQuality(root) {
+    root.querySelectorAll('[data-edition]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.edition === this.game.edition?.key) return;
+      switchEdition(this.game, b.dataset.edition);
+    }));
     root.querySelectorAll('[data-style]').forEach((b) => b.addEventListener('click', () => {
       this.game.visuals.applyStyle(b.dataset.style);
       root.querySelectorAll('[data-style]').forEach((x) => x.classList.toggle('on', x === b));
@@ -71,6 +81,8 @@ export class Menu {
         <button class="btn ${g.state.creative ? 'on' : ''}" data-m="creative">✨ Isekai God Mode: ${g.state.creative ? 'ON' : 'OFF'}</button>
         <div class="muted" style="font-size:13px">${k.founded ? `👑 ${k.d.name} · Day ${k.d.day} · 👥 ${k.population} · 💰 Treasury ${Math.round(k.d.treasury)}` : '👑 No kingdom yet — raise the banner at the Sovereign Frontier'}<br>⚔ Kills: ${g.player.progress.kills} · Lv.${g.player.level} · Guild ${g.guild.rankName}-Rank · Skills learned: ${g.player.progress.unlocked.length}</div>
         <div class="h2" style="margin-top:8px">Settings</div>
+        <div class="setting"><span>Edition</span>${this.editionSeg()}</div>
+        <div class="muted" style="font-size:11px">${this.game.edition?.desc || ''} Same saves, continents & quests in both — switching reloads the game.</div>
         <div class="setting"><span>Graphics Tier</span>${this.qualitySeg()}</div>
         <div class="setting"><span>Art Style</span>${this.styleSeg()}</div>
         <div class="setting"><span>Master Volume</span><div class="row" style="flex-wrap:nowrap"><input type="range" min="0" max="1" step="0.05" value="${s.master ?? 1}" data-s="master"><button class="btn small ${s.muted ? 'danger' : ''}" data-m="mute">${s.muted ? '🔇 Muted' : '🔊'}</button></div></div>

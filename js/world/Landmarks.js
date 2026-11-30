@@ -156,6 +156,7 @@ export class WorldBuilder {
     const toW = (lx, lz) => [p.x + lx * cs + lz * sn, p.z - lx * sn + lz * cs];
     const seg = (lx0, lz0, lx1, lz1) => { const [ax, az] = toW(lx0, lz0), [bx, bz] = toW(lx1, lz1); c.addBox(Math.min(ax, bx) - 0.5, Math.min(az, bz) - 0.5, Math.max(ax, bx) + 0.5, Math.max(az, bz) + 0.5); };
     seg(-w / 2, -d / 2, -w / 2, d / 2); seg(w / 2, -d / 2, w / 2, d / 2); seg(-w / 2, -d / 2, w / 2, -d / 2);
+    seg(-w / 2, d / 2, -3.6, d / 2); seg(3.6, d / 2, w / 2, d / 2);   // front façade, doorway open in the middle
     this.world.platforms.push({ minX: Math.min(...[toW(-w / 2, -d / 2)[0], toW(w / 2, d / 2)[0]]), maxX: Math.max(...[toW(-w / 2, -d / 2)[0], toW(w / 2, d / 2)[0]]), minZ: Math.min(...[toW(-w / 2, -d / 2)[1], toW(w / 2, d / 2)[1]]), maxZ: Math.max(...[toW(-w / 2, -d / 2)[1], toW(w / 2, d / 2)[1]]), y: p.y + 1 });
     const [tx, tz] = toW(0, -15);
     this.throne = { x: tx, z: tz, y: p.y + 3.4 };

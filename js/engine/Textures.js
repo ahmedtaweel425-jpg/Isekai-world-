@@ -284,10 +284,23 @@ export function patchRimMaterial(mat) {
   {
     float ndv = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
     gl_FragColor.rgb += uRim * smoothstep(0.62, 0.92, 1.0 - ndv);
+    #if defined( TOON ) && defined( USE_COLOR ) && NUM_DIR_LIGHTS > 0
+    {
+      // cel-shaded metal: armour and blades get a crisp anime specular streak and a sky sheen
+      vec3 c0 = pow(max(vColor, vec3(0.0)), vec3(0.4545));
+      float mx = max(c0.r, max(c0.g, c0.b)), mn = min(c0.r, min(c0.g, c0.b)), sat = (mx - mn) / (mx + 1e-3);
+      float steel = (1.0 - smoothstep(0.08, 0.2, sat)) * smoothstep(0.38, 0.6, mx) * (1.0 - smoothstep(0.86, 0.95, mx));
+      float gold = smoothstep(0.42, 0.6, sat) * step(c0.b * 1.5, c0.g) * step(c0.g, c0.r) * smoothstep(0.6, 0.8, mx);
+      float mtl = max(steel, gold);
+      vec3 hv = normalize(directionalLights[0].direction + normalize(vViewPosition));
+      float sp = smoothstep(0.86, 0.9, pow(max(dot(normalize(normal), hv), 0.0), 24.0));
+      gl_FragColor.rgb += mtl * (directionalLights[0].color * sp * 0.55 + uRim * 0.6 * (1.0 - ndv));
+    }
+    #endif
   }
   ${GRADE.replace('#include <opaque_fragment>', '')}`);
   };
-  mat.customProgramCacheKey = () => 'rimChar2' + mat.type;
+  mat.customProgramCacheKey = () => 'rimChar3' + mat.type;
   mat.userData.patched = true;
   return mat;
 }

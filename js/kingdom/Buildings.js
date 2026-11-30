@@ -22,8 +22,9 @@ export const BUILDINGS = {
 const STONE = [0xb8b0a8, 0xa8a098, 0xc8c0b8], WOOD = 0x8a5a3a, DARKWOOD = 0x5a3a28;
 const ROOFS = [0xc04a3a, 0x3a5ab0, 0x3a8a5a, 0x8a3a8a, 0xd8a040, 0x2a3a5a];
 
-function roof(g, w, d, h, y, color, overhang = 0.6) {
-  // gabled roof from two slanted boxes
+function roof(g, w, d, h, y, color, overhang = 0.6, wall = 0xf0e4d0) {
+  // gabled roof from two slanted boxes, with solid triangular gable walls underneath (no gaps)
+  part(g, UNIT.tri, wall, 0, y - 0.02, 0, w, h * 0.97, d);
   const half = w / 2 + overhang;
   const slope = Math.atan2(h, half);
   const len = Math.hypot(h, half);
@@ -61,7 +62,7 @@ export function buildBuilding(type, seed = 1) {
       part(g, UNIT.box, stone, 0, 0.6, 0, 10, 1.2, 8);
       part(g, UNIT.box, 0xe8dcc8, 0, 3.4, 0, 9.4, 4.4, 7.4);
       part(g, UNIT.box, DARKWOOD, 0, 5.7, 0, 9.8, 0.3, 7.8);
-      roof(g, 9.4, 7.4, 3.4, 5.7, roofC);
+      roof(g, 9.4, 7.4, 3.4, 5.7, roofC, 0.6, 0xe8dcc8);
       windows(g, 9, 7.4, 2.4, 3, glow); windows(g, 9, 7.4, 4.4, 3, glow);
       part(g, UNIT.box, WOOD, 0, 1.9, 3.76, 1.6, 2.6, 0.1);
       for (const s of [-1, 1]) { part(g, UNIT.cyl, stone, s * 5, 4, 4, 0.9, 8, 0.9); spike(g, UNIT.cone, roofC, new THREE.Vector3(s * 5, 8, 4), new THREE.Vector3(0, 1, 0), 2.5, 1.2); }
@@ -142,7 +143,7 @@ export function buildBuilding(type, seed = 1) {
     }
     case 'barracks': {
       part(g, UNIT.box, stone, 0, 2.2, 0, 12, 4.4, 7);
-      roof(g, 12, 7, 2.4, 4.4, 0x5a4a40, 0.5);
+      roof(g, 12, 7, 2.4, 4.4, 0x5a4a40, 0.5, stone);
       for (let i = 0; i < 4; i++) part(g, UNIT.box, 0xd02a4a, -4.5 + i * 3, 3, 3.55, 1.0, 1.8, 0.05);
       part(g, UNIT.box, WOOD, 0, 1.4, 3.55, 1.8, 2.8, 0.1);
       for (let i = 0; i < 3; i++) { part(g, UNIT.cyl, WOOD, -4 + i * 4, 1, 5.5, 0.12, 2, 0.12); part(g, UNIT.sphere, 0xe8d8a8, -4 + i * 4, 1.6, 5.5, 0.4, 0.6, 0.4); }

@@ -33,6 +33,7 @@ import { Player } from './character/Player.js';
 import { AudioEngine } from './audio/AudioEngine.js';
 import { UIManager } from './ui/UIManager.js';
 import { Visuals } from './engine/Visuals.js';
+import { resolveEdition } from './core/Edition.js';
 import { Expansion } from './expansion/Expansion.js';
 import { WorldSetup } from './ui/WorldSetup.js';
 
@@ -44,9 +45,11 @@ class Game {
     const step = async (p) => { fill.style.width = p + '%'; await frame(); };
     this.bus = bus;
     this.state = new GameState();
+    this.edition = resolveEdition(this.state.settings);       // PC Ultra Shader Edition / Mobile Lite Edition
+    document.body.classList.add('edition-' + this.edition.key);
     const q = this.state.settings.quality;
     this.canvas = document.getElementById('game');
-    this.renderer = new Renderer(this.canvas, q);
+    this.renderer = new Renderer(this.canvas, q, this.edition);
     this.particleMul = this.renderer.q.particleMul;
     this.input = new Input(this.canvas);
     this.sky = new Sky(this.renderer.scene);

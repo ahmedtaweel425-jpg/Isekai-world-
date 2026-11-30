@@ -81,12 +81,12 @@ export function biomeAt(x, z) {
 
 const C = (h) => new THREE.Color(h);
 const PAL = {
-  sand: C(0xe2d29a), grass: C(0x6cc24a), grass2: C(0x4aa83a), forest: C(0x2f7a34), sakura: C(0x9ad070), rock: C(0x7d7584), rock2: C(0x5a5466),
+  sand: C(0xe2d29a), grass: C(0x4aa552), grass2: C(0x358f45), forest: C(0x27703a), sakura: C(0x9ad070), rock: C(0x7d7584), rock2: C(0x5a5466),
   snow: C(0xf2f6ff), dirt: C(0xa08060), road: C(0xb89a70),
   syl: C(0x2e9a72), syl2: C(0x48c0a0), sylGlow: C(0x6af0d0),
   valk: C(0x3a302e), valk2: C(0x5a4640), rust: C(0x8a4a2a), lavaRim: C(0xd0602a), ash: C(0x8a8080),
   neth: C(0x2a1830), neth2: C(0x3e2048), vein: C(0x9a2aa0),
-  front: C(0x8ac84a), front2: C(0xa8d058), aur: C(0x70c850),
+  front: C(0x5fae4c), front2: C(0x74b858), aur: C(0x4fab55),
 };
 const _c = new THREE.Color(), _t = new THREE.Color();
 function regionColor(key, h, slope, nn, x, z, out) {

@@ -9,8 +9,8 @@ import { bus } from '../core/EventBus.js';
 // ================================================================================================
 export const ART_STYLES = {
   anime: {
-    name: 'Anime Cel-Shaded', icon: '🌸', desc: 'Modern anime look: ink outlines, rim light, gleaming PBR metal, warm sun & cool sky shadows.',
-    family: 'pbr', outline: true, rim: [0xbfd8ff, 0.5], sat: 1.1, contrast: 1.06, tint: [1, 1, 1], detail: 0.75, brush: 0, bump: 0.9, glow: 0, metal: 0.05, rough: 0.6,
+    name: 'Anime Cel-Shaded', icon: '🌸', desc: 'Smooth cel-shaded ramps, thin ink outlines, rim light, gleaming metal, warm sun & cool sky shadows.',
+    family: 'toon', outline: true, rim: [0xbfd8ff, 0.5], sat: 1.04, contrast: 1.05, tint: [1, 1, 1], detail: 0.75, brush: 0, bump: 0.9, glow: 0, metal: 0.05, rough: 0.6,
     exposure: 1.12, fogMul: 1, fogTint: [1, 1, 1], sunTint: [1.12, 1.0, 0.86], sunMul: 1.05, hemiMul: 1.15, skyTint: [1.04, 1.04, 1.1], shaftColor: 0xfff2c8, coolShadow: [0.32, 0.4, 0.62],
   },
   realistic: {
@@ -102,12 +102,19 @@ export class Visuals {
       if (SHARED.toon) { SHARED.toon = to.char; SHARED.struct = to.struct; }
     }
     if (SHARED.outline) SHARED.outline.visible = S.outline;
+    this.archOutlines();
     this.applyWater();
     // grade every other lit material already in the scene (props, capes, water…)
     scene.traverse((o) => { if (o.isMesh || o.isInstancedMesh) for (const m of [].concat(o.material)) if (m && !m.userData.patched && (m.isMeshToonMaterial || m.isMeshLambertMaterial || m.isMeshStandardMaterial || m.isMeshPhongMaterial)) patchGradeMaterial(m); });
     g.state.settings.artStyle = key; g.state.saveSettings();
   }
 
+  // thin ink outlines on architecture (Noble's Clarity tier and up — they double the buildings' draw calls)
+  archOutlines() {
+    const S = this.style, q = this.q || this.game.renderer.q;
+    if (!SHARED.outlineArch && SHARED.outline) { SHARED.outlineArch = SHARED.outline.clone(); SHARED.outlineArch.uniforms.thickness.value = 0.05; }
+    if (SHARED.outlineArch) SHARED.outlineArch.visible = !!(S.outline && q.archOutline);
+  }
   applyWater() {
     const w = this.game.terrain?.water, q = this.q; if (!w || !q) return;
     const m = w.material;
@@ -124,6 +131,9 @@ export class Visuals {
     const sun = g.sky?.sun;
     if (sun) { const c = sun.shadow.camera, r = q.shadowFar; c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.far = r * 5; c.updateProjectionMatrix(); }
     this.applyWater();
+    this.archOutlines();
+    if (q.grassField && !this.grass) this.grass = new GrassField(this.game, q.grassField);
+    else if (!q.grassField && this.grass) { this.grass.dispose(); this.grass = null; }
     if (q.bloom) await this.enableBloom(); else this.disableBloom();
   }
   async enableBloom() {
@@ -136,9 +146,10 @@ export class Visuals {
       const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all(
         ['EffectComposer.js', 'RenderPass.js', 'UnrealBloomPass.js', 'OutputPass.js'].map(load));
       if (!this.q?.bloom) return;
-      const comp = new EffectComposer(R.renderer);
+      const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });   // keep anti-aliasing with post-processing
+      const comp = new EffectComposer(R.renderer, rt);
       comp.addPass(new RenderPass(R.scene, R.camera));
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.45, 0.8);
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.22, 0.35, 0.93);
       comp.addPass(this.bloom);
       comp.addPass(new OutputPass());
       comp.setSize(innerWidth, innerHeight);
@@ -154,6 +165,7 @@ export class Visuals {
     const g = this.game, S = this.style, sky = g.sky, fog = g.renderer.scene.fog;
     U.uTime.value = elapsed;
     if (!sky) return;
+    if (this.grass && g.mode !== 'title') this.grass.update(g.mode === 'play' ? 3 : 100);
     sky.uniforms.top.value.multiply(_c.setRGB(...S.skyTint));
     sky.uniforms.horizon.value.multiply(_c.setRGB(...S.skyTint));
     fog.color.multiply(_c.setRGB(...S.fogTint));
@@ -170,7 +182,7 @@ export class Visuals {
     sky.sun.color.multiply(_c.setRGB(...S.sunTint)); sky.sun.intensity *= S.sunMul;
     sky.hemi.intensity *= S.hemiMul;
     if (S.coolShadow) sky.hemi.groundColor.setRGB(...S.coolShadow); else sky.hemi.groundColor.setRGB(0.29, 0.23, 0.16);
-    if (this.bloom) this.bloom.strength = this.styleKey === 'neon' ? 0.95 : sky.isNight() ? 0.7 : 0.45;
+    if (this.bloom) { this.bloom.strength = this.styleKey === 'neon' ? 0.6 : sky.isNight() ? 0.38 : 0.2; this.bloom.threshold = this.styleKey === 'neon' ? 0.8 : 0.93; }
     // light shafts follow the sun around the player
     const day = sky.sunDir.y > 0.08;
     this.shafts.visible = !!(q.shafts && day && g.mode !== 'title');
@@ -186,3 +198,59 @@ export class Visuals {
   }
 }
 const _c = new THREE.Color(), _up = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
+
+// ================================================================================================
+// PC Ultra: dense swaying grass carpet (up to 40,000 instanced blades) recycled in tiles around the
+// player, so the meadow follows you everywhere at a fixed cost.
+// ================================================================================================
+export class GrassField {
+  constructor(game, count) {
+    this.game = game;
+    this.T = 14; this.N = 10;                                    // 10×10 tiles of 14 m
+    this.per = Math.floor(count / (this.N * this.N));
+    const geo = new THREE.BufferGeometry();
+    // one blade = two crossed tapered quads
+    const v = [], w = 0.045, h = 1;
+    for (const a of [0, Math.PI / 2]) { const c = Math.cos(a) * w, s = Math.sin(a) * w; v.push(-c, 0, -s, c, 0, s, 0, h, 0); }
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.computeVertexNormals();
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(18).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    patchGradeMaterial(mat, true);
+    this.mesh = new THREE.InstancedMesh(geo, mat, this.per * this.N * this.N);
+    this.mesh.frustumCulled = false; this.mesh.count = this.mesh.instanceMatrix.count;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const hide = new THREE.Matrix4().makeScale(0, 0, 0), col = new THREE.Color(0x3f9a4a);
+    for (let i = 0; i < this.mesh.count; i++) { this.mesh.setMatrixAt(i, hide); this.mesh.setColorAt(i, col); }
+    game.renderer.scene.add(this.mesh);
+    this.slots = new Array(this.N * this.N).fill(null);           // slot -> tile key
+    this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3(); this.p = new THREE.Vector3(); this.c = new THREE.Color();
+  }
+  fillTile(slot, tx, tz) {
+    const g = this.game, T = this.T, base = slot * this.per, terr = g.terrain;
+    let seed = (tx * 73856093) ^ (tz * 19349663);
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let i = 0; i < this.per; i++) {
+      const x = tx * T + rnd() * T, z = tz * T + rnd() * T, y = terr.getHeight(x, z), r = rnd();
+      const ok = y > 1.4 && (!g.planet || g.planet.biomeAt(x, z) !== 'ocean') && Math.abs(terr.getHeight(x + 1, z) - y) < 0.9;
+      if (!ok) { this.mesh.setMatrixAt(base + i, this.m4.makeScale(0, 0, 0)); continue; }
+      const hh = 0.28 + r * 0.42;
+      this.m4.compose(this.p.set(x, y - 0.04, z), this.q.setFromAxisAngle(_up, r * 6.28), this.s.set(1 + r * 0.6, hh, 1 + r * 0.6));
+      this.mesh.setMatrixAt(base + i, this.m4);
+      this.mesh.setColorAt(base + i, this.c.setHex([0x5ab85a, 0x4ca852, 0x68c262, 0x56b04e, 0x76c868][Math.floor(r * 5)]));
+    }
+  }
+  update(budget = 3) {
+    const g = this.game, p = g.player.pos, T = this.T, N = this.N;
+    this.mesh.visible = !g.dungeon.active && p.y < 300;
+    if (!this.mesh.visible) return;
+    const cx = Math.floor(p.x / T), cz = Math.floor(p.z / T), h = N / 2;
+    const want = new Map();
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) want.set(`${cx - h + i},${cz - h + j}`, [cx - h + i, cz - h + j]);
+    const free = [];
+    this.slots.forEach((k, s) => { if (!k || !want.has(k)) free.push(s); else want.delete(k); });
+    let n = 0;
+    for (const [k, [tx, tz]] of want) { if (n++ >= budget || !free.length) break; const s = free.pop(); this.slots[s] = k; this.fillTile(s, tx, tz); }
+    if (n) { this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true; }
+  }
+  dispose() { this.mesh.removeFromParent(); this.mesh.dispose(); }
+}

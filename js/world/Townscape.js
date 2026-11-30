@@ -14,13 +14,14 @@ const { part, spike, bake, UNIT } = MeshKit;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const WOOD = 0x8a5a3a, DARK = 0x4a3024, STONE = 0xb8b0a4, GLOW = 0xffd890;
 
-function gable(g, w, d, h, y, color, over = 0.5) {
+function gable(g, w, d, h, y, color, over = 0.5, wall = 0xf0e4d0, cx = 0, cz = 0) {
   const half = w / 2 + over, slope = Math.atan2(h, half), len = Math.hypot(h, half);
+  part(g, UNIT.tri, wall, cx, y - 0.02, cz, w, h * 0.97, d);          // solid gable ends — no triangular gaps
   for (const s of [-1, 1]) {
-    part(g, UNIT.box, color, s * half / 2, y + h / 2, 0, len, 0.28, d + over * 2, { rz: -s * slope });
-    for (let i = 1; i < 5; i++) part(g, UNIT.box, 0x3a2a2a, s * half / 2, y + h / 2 + 0.16, -d / 2 - over + i * (d + over * 2) / 5, len, 0.05, 0.06, { rz: -s * slope });
+    part(g, UNIT.box, color, cx + s * half / 2, y + h / 2, cz, len, 0.28, d + over * 2, { rz: -s * slope });
+    for (let i = 1; i < 5; i++) part(g, UNIT.box, 0x3a2a2a, cx + s * half / 2, y + h / 2 + 0.16, cz - d / 2 - over + i * (d + over * 2) / 5, len, 0.05, 0.06, { rz: -s * slope });
   }
-  part(g, UNIT.box, DARK, 0, y + h + 0.1, 0, 0.35, 0.35, d + over * 2 + 0.2);
+  part(g, UNIT.box, DARK, cx, y + h + 0.1, cz, 0.35, 0.35, d + over * 2 + 0.2);
 }
 function arch(g, x, y, z, w, h, col, faceZ = true) {
   part(g, UNIT.box, 0x2a1c14, x, y + h / 2, z, w, h, 0.12);
@@ -62,7 +63,7 @@ export function buildTown(type, seed = 1, opts = {}) {
     case 'tailor': {
       part(g, UNIT.box, STONE, 0, 0.5, 0, 10, 1, 8); part(g, UNIT.box, 0xf4e8dc, 0, 3, 0, 9.4, 4, 7.4); part(g, UNIT.box, 0xf0e0d0, 0, 6.6, 0, 9.8, 3.2, 7.8);
       for (const x of [-4.6, -1.5, 1.5, 4.6]) part(g, UNIT.box, DARK, x, 4.8, 3.95, 0.3, 7.6, 0.3);
-      part(g, UNIT.box, DARK, 0, 5.05, 3.95, 9.8, 0.3, 0.3); gable(g, 9.8, 7.8, 3.2, 8.2, roof);
+      part(g, UNIT.box, DARK, 0, 5.05, 3.95, 9.8, 0.3, 0.3); gable(g, 9.8, 7.8, 3.2, 8.2, roof, 0.5, 0xf0e0d0);
       for (let i = 0; i < 6; i++) part(g, UNIT.box, i % 2 ? 0xffffff : 0xd04070, -4 + i * 1.6, 3.9, 4.6, 1.6, 0.12, 1.6, { rx: 0.35 });
       for (const x of [-3, 3]) { part(g, UNIT.box, 0x9ad8ff, x, 2.6, 3.72, 2.2, 2, 0.1, { glow: true }); part(g, UNIT.cyl, 0xe8d8c8, x, 2.4, 3.4, 0.25, 1.4, 0.2); part(g, UNIT.box, [0x8a1c3c, 0x2a4ab0][x > 0 ? 1 : 0], x, 2.6, 3.4, 0.7, 0.9, 0.4); part(g, UNIT.sphereLo, 0xe8d8c8, x, 3.35, 3.4, 0.2, 0.24, 0.2); }
       arch(g, 0, 1, 3.75, 1.6, 2.6, STONE);
@@ -84,7 +85,7 @@ export function buildTown(type, seed = 1, opts = {}) {
       break;
     }
     case 'stables': {
-      part(g, UNIT.box, 0xa03a2a, 0, 3, 0, 12, 6, 9); gable(g, 12, 9, 3.6, 6, 0x4a3a30);
+      part(g, UNIT.box, 0xa03a2a, 0, 3, 0, 12, 6, 9); gable(g, 12, 9, 3.6, 6, 0x4a3a30, 0.5, 0xa03a2a);
       for (const x of [-5.8, 5.8]) part(g, UNIT.box, 0xf0e8d8, x, 3, 4.55, 0.3, 6, 0.3);
       part(g, UNIT.box, 0x3a2418, 0, 2, 4.56, 4, 4, 0.12); for (const r of [0.6, -0.6]) part(g, UNIT.box, 0xf0e8d8, 0, 2, 4.62, 5.2, 0.25, 0.08, { rz: r });
       for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI; part(g, UNIT.cyl, WOOD, -12 + Math.cos(a) * 5, 0.7, 2 + Math.sin(a) * 5, 0.12, 1.4, 0.12); }
@@ -100,7 +101,7 @@ export function buildTown(type, seed = 1, opts = {}) {
       part(g, UNIT.box, STONE, 0, 1.5, 0, 12, 3, 10); part(g, UNIT.box, 0xf0e4d0, 0, 5, 0, 12.4, 4, 10.4);
       for (const x of [-6, -2, 2, 6]) part(g, UNIT.box, DARK, x, 5, 5.22, 0.3, 4, 0.3);
       for (const x of [-6, 6]) part(g, UNIT.box, DARK, x, 5, -5.2, 0.3, 4, 0.3);
-      part(g, UNIT.box, DARK, 0, 7, 5.22, 12.6, 0.3, 0.3); gable(g, 12.4, 10.4, 4, 7, roof);
+      part(g, UNIT.box, DARK, 0, 7, 5.22, 12.6, 0.3, 0.3); gable(g, 12.4, 10.4, 4, 7, roof, 0.5, 0xf0e4d0);
       part(g, UNIT.box, WOOD, 0, 3.2, 6.2, 8, 0.25, 2); for (let i = 0; i < 9; i++) part(g, UNIT.cyl, DARK, -4 + i, 3.7, 7.1, 0.05, 1, 0.05);
       arch(g, 0, 0, 5.05, 2, 2.8, STONE); for (const x of [-4, 4]) glass(g, x, 1.8, 5.05, 2, 1.2, [GLOW, GLOW]); for (const x of [-4, 0, 4]) glass(g, x, 5.2, 5.25, 1.2, 1.4, [GLOW]);
       part(g, UNIT.cyl, 0x3a2a20, 3.5, 3.1, 7.6, 0.05, 1.6, 0.05, { rz: Math.PI / 2 }); part(g, UNIT.box, WOOD, 4.1, 2.5, 7.6, 1.2, 0.9, 0.08); part(g, UNIT.cyl, 0xffd36a, 4.1, 2.5, 7.66, 0.22, 0.4, 0.05, { glow: true });
@@ -111,7 +112,7 @@ export function buildTown(type, seed = 1, opts = {}) {
     case 'cottage': {
       part(g, UNIT.box, STONE, 0, 0.5, 0, 8, 1, 7); part(g, UNIT.box, 0xf0e4d0, 0, 2.6, 0, 7.4, 3.2, 6.4);
       for (const x of [-3.6, 3.6]) for (const z of [-3.1, 3.1]) part(g, UNIT.box, DARK, x, 2.6, z, 0.3, 3.2, 0.3);
-      gable(g, 7.4, 6.4, 2.8, 4.2, roof); arch(g, 0, 1, 3.25, 1.3, 2.2, STONE); for (const x of [-2.2, 2.2]) glass(g, x, 2.8, 3.25, 1, 1, [GLOW]);
+      gable(g, 7.4, 6.4, 2.8, 4.2, roof, 0.5, 0xf0e4d0); arch(g, 0, 1, 3.25, 1.3, 2.2, STONE); for (const x of [-2.2, 2.2]) glass(g, x, 2.8, 3.25, 1, 1, [GLOW]);
       chimney(g, 2.2, 7, -1.4, null, smoke); for (let i = 0; i < 5; i++) part(g, UNIT.box, [0xff7ab0, 0xffe060, 0xffffff, 0xff6060][i % 4], -3.4 + i * 0.5, 1.15, 3.9, 0.3, 0.3, 0.3, { glow: false });
       part(g, UNIT.box, WOOD, 0, 1.0, 3.9, 3.4, 0.3, 0.5);
       break;
@@ -125,8 +126,8 @@ export function buildTown(type, seed = 1, opts = {}) {
       for (const s of [-1, 1]) { part(g, UNIT.box, H.stone, s * 3, 1.8, 16.5, 1.2, 3.6, 1.2); part(g, UNIT.oct, H.trim, s * 3, 4, 16.5, 0.5, 0.7, 0.5, { glow: true }); banner(g, s * 5, 2.4, 16.8, H.banner, H.trim); }
       for (let i = -15; i <= 15; i += 1.5) if (Math.abs(i) > 2.5) part(g, UNIT.cyl, 0x2a2a30, i, 1, 16.6, 0.06, 2, 0.06);
       // manor: central hall + two wings + towers
-      part(g, UNIT.box, H.stone, 0, 4.5, -8, 14, 9, 10); gable(g, 14, 10, 5, 9, H.roof);
-      for (const s of [-1, 1]) { part(g, UNIT.box, H.stone, s * 10.5, 3.2, -6, 7, 6.4, 8); gable(g, 7, 8, 3.4, 6.4, H.roof); part(g, UNIT.box, H.stone, s * 10.5, 3.2, -6, 7, 6.4, 8);
+      part(g, UNIT.box, H.stone, 0, 4.5, -8, 14, 9, 10); gable(g, 14, 10, 5, 9, H.roof, 0.5, H.stone, 0, -8);
+      for (const s of [-1, 1]) { part(g, UNIT.box, H.stone, s * 10.5, 3.2, -6, 7, 6.4, 8); gable(g, 7, 8, 3.4, 6.4, H.roof, 0.5, H.stone, s * 10.5, -6); part(g, UNIT.box, H.stone, s * 10.5, 3.2, -6, 7, 6.4, 8);
         part(g, UNIT.cyl, H.stone, s * 14.5, 6, -10, 1.8, 12, 1.8); spike(g, UNIT.cone, H.roof, V3(s * 14.5, 12, -10), V3(0, 1, 0), H.gothic ? 8 : 5, 2.2);
         for (const x of [s * 9, s * 12]) glass(g, x, 3.6, -1.95, 1.2, 2.4, H.glass); chimney(g, s * 11, 9.6, -8, null, smoke); }
       for (let i = 0; i < 4; i++) part(g, UNIT.box, H.stone, 0, 0.2 + i * 0.35, -1.6 + i * -0.6 + 1.8, 6 - i * 0.6, 0.35, 0.8);

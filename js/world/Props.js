@@ -115,7 +115,7 @@ export class Props {
     make(spots.crystal, crystalGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), (sp) => { const k = 0.6 + sp[3] * 1.5; return { sx: k * 0.5, sy: k * 2, sz: k * 0.5, rz: (sp[3] - 0.5) * 0.6, y: k, color: [0x70e0ff, 0xc080ff, 0xff70c0, 0x80ffc0][Math.floor(sp[3] * 4)] }; }, { kind: 'crystal' });
     const grassGeo = new THREE.ConeGeometry(0.12, 0.7, 3); grassGeo.translate(0, 0.35, 0);
     const grassGeo3 = mergeSimple([0, 1, 2].map((k) => { const g = grassGeo.clone(); g.rotateZ((k - 1) * 0.35); g.translate((k - 1) * 0.12, 0, (k % 2) * 0.1); return g; }));
-    this.grass = make(spots.grass, grassGeo3, toon(0xffffff), (sp) => ({ sx: 0.8 + sp[3], sy: 0.6 + sp[3] * 0.9, ry: sp[3] * 6, color: [0x6ac84a, 0x58b840, 0x7ad050, 0x8ad860][Math.floor(sp[3] * 4)] }), { kind: 'grass' });
+    this.grass = make(spots.grass, grassGeo3, toon(0xffffff), (sp) => ({ sx: 0.8 + sp[3], sy: 0.6 + sp[3] * 0.9, ry: sp[3] * 6, color: [0x46a050, 0x3a9046, 0x52ad58, 0x5eb862][Math.floor(sp[3] * 4)] }), { kind: 'grass' });
     const flowerGeo = new THREE.IcosahedronGeometry(0.16, 0); flowerGeo.translate(0, 0.45, 0);
     this.flowers = make(spots.flower, flowerGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), (sp) => ({ sx: 1, sy: 1, color: [0xff7ab0, 0xffe060, 0xffffff, 0x9a80ff, 0xff6060][Math.floor(sp[3] * 5)] }), { kind: 'grass' });
     this.applyQuality(quality);

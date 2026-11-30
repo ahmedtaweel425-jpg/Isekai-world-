@@ -48,6 +48,8 @@ const UNIT = {
   cone4: new THREE.ConeGeometry(1, 1, 4),
   oct: new THREE.OctahedronGeometry(1, 0),
   torus: new THREE.TorusGeometry(1, 0.1, 6, 24),
+  // triangular prism (base 1 wide at y=0, apex at y=1, 1 deep): fills the gable under pitched roofs
+  tri: (() => { const s = new THREE.Shape(); s.moveTo(-0.5, 0); s.lineTo(0.5, 0); s.lineTo(0, 1); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); g.translate(0, 0, -0.5); g.deleteAttribute('uv'); return g; })(),
 };
 const PLACEHOLDER = new THREE.MeshBasicMaterial();
 const _c = new THREE.Color();
@@ -973,7 +975,10 @@ function animateRig(rig, dt, s) {
 // Swap baked character-style material for the textured building material (stone / wood / shingles).
 function texturize(root) {
   const S = shared();
-  root.traverse((o) => { if (o.isMesh && (o.material === S.toon)) { o.material = S.struct; o.receiveShadow = true; } });
+  if (!S.outlineArch) { S.outlineArch = S.outline.clone(); S.outlineArch.uniforms.thickness.value = 0.05; S.outlineArch.visible = false; }
+  const hulls = [];
+  root.traverse((o) => { if (o.isMesh && (o.material === S.toon)) { o.material = S.struct; o.receiveShadow = true; hulls.push(o); } });
+  for (const o of hulls) { const h = new THREE.Mesh(o.geometry, S.outlineArch); h.userData.archOutline = true; h.position.copy(o.position); h.quaternion.copy(o.quaternion); h.scale.copy(o.scale); o.parent.add(h); }
   return root;
 }
 export const MeshKit = {

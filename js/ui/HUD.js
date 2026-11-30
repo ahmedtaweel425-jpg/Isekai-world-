@@ -257,7 +257,7 @@ export class HUD {
     const qs = g.guild.d.active;
     const qkey = qs.map((q) => q.id + q.progress).join('|') + g.guild.d.rank;
     const gReg = g.guild.registered;
-    if (qkey + gReg !== this._qkey) { this._qkey = qkey + gReg; E.tracker.innerHTML = !gReg ? '<div class="q"><b>📌 Story</b><br>Register at the Adventurer\'s Guild (📜 on the minimap)</div>' : `<div style="font-weight:800;color:${RANK_COLORS[g.guild.rank]}">Guild ${RANKS[g.guild.rank]}-Rank</div>` + qs.map((q) => `<div class="q"><b>${q.title}</b><br>${q.type === 'escort' ? (q.progress ? 'Arrived!' : 'Protect the caravan') : `${q.progress}/${q.n}`}</div>`).join(''); }
+    if (qkey + gReg !== this._qkey) { this._qkey = qkey + gReg; E.tracker.innerHTML = !gReg ? '<div class="q"><b>📌 Story</b><br>Register at the Adventurer\'s Guild (📜 on the minimap)</div>' : `<div><span class="rank-pill" style="color:${RANK_COLORS[g.guild.rank]}">Guild ${RANKS[g.guild.rank]}-Rank</span></div>` + qs.map((q) => `<div class="q"><b>${q.title}</b><br>${q.type === 'escort' ? (q.progress ? 'Arrived!' : 'Protect the caravan') : `${q.progress}/${q.n}`}</div>`).join(''); }
     // siege banner
     const sg = g.siege.status();
     const ts = g.tournament?.status();

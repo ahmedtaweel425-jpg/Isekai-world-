@@ -69,6 +69,23 @@ export function buildStructure(type, seed = 1, level = 1, opts = {}) {
       }
       part(g, UNIT.box, WHITE, 0, 6, -18.6, 26, 11, 0.8);
       part(g, UNIT.box, WHITE, 0, 11.8, 0, 26.4, 0.6, 38.4);
+      // enclosed royal hall: front façade with a grand arched doorway, buttresses and a pitched tiled roof
+      for (const s of [-1, 1]) {
+        part(g, UNIT.box, WHITE, s * 8.25, 6, 18.6, 9.5, 11, 0.8);
+        for (let i = 0; i < 4; i++) part(g, UNIT.box, 0xe8e4dc, s * 13.3, 4, -15 + i * 10, 1.2, 8, 1.6);
+        part(g, UNIT.box, 0xe8e4dc, s * 4, 5, 19.3, 1.4, 10, 1.2); part(g, UNIT.oct, GOLD, s * 4, 10.6, 19.3, 0.5, 0.8, 0.5, { glow: true });
+        for (const z of [-9, 3]) { part(g, UNIT.box, 0x3a2a3a, s * 13.05, 7, z, 0.1, 4.2, 2.2); part(g, UNIT.box, 0x6aa0ff, s * 13.1, 7, z, 0.05, 3.8, 1.8, { glow: true }); }
+      }
+      part(g, UNIT.box, WHITE, 0, 10.2, 18.6, 7, 2.4, 0.8);
+      part(g, UNIT.cyl, GOLD, 0, 8.6, 18.95, 3.6, 0.5, 3.6, { rx: Math.PI / 2 });
+      part(g, UNIT.box, 0x3a1a1a, 0, 4.4, 18.9, 0.12, 7.6, 0.1);
+      for (const s of [-1, 1]) part(g, UNIT.box, 0x5a2a1a, s * 1.6, 4.3, 19.1, 3.1, 7.6, 0.2, { ry: s * 1.2 });   // great doors, swung open
+      part(g, UNIT.tri, WHITE, 0, 12.05, 0, 26.4, 7, 38.4);
+      { const half = 13.9, h = 7.2, slope = Math.atan2(h, half), len = Math.hypot(h, half);
+        for (const s of [-1, 1]) part(g, UNIT.box, ROYAL, s * half / 2, 12.1 + h / 2, 0, len, 0.4, 39.6, { rz: -s * slope });
+        part(g, UNIT.box, GOLD, 0, 12.15 + h, 0, 0.5, 0.5, 40); }
+      part(g, UNIT.oct, GOLD, 0, 15.5, 19.25, 1.4, 1.8, 0.2, { glow: true });
+      for (const s of [-1, 1]) { part(g, UNIT.box, 0xd02a4a, s * 6, 7, 19.1, 2, 5, 0.06); part(g, UNIT.oct, GOLD, s * 6, 8, 19.15, 0.5, 0.65, 0.05, { glow: true }); }
       // dais & throne
       for (let i = 0; i < 3; i++) part(g, UNIT.box, 0xd8d0c4, 0, 1.2 + i * 0.4, -15 + i * 0.8, 10 - i * 2, 0.4, 5 - i * 1.4);
       part(g, UNIT.box, GOLD, 0, 3.2, -16, 2.4, 1, 2);
