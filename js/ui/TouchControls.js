@@ -59,7 +59,14 @@ export class TouchControls {
       root.appendChild(b);
       return b;
     };
-    const s = (r, b, w) => ({ right: `calc(${r}px + env(safe-area-inset-right))`, bottom: `calc(${b}px + env(safe-area-inset-bottom))`, width: w + 'px', height: w + 'px' });
+    // Scale the whole button cluster to the screen height so short landscape phones don't get crowded.
+    const fit = () => {
+      const h = window.innerHeight, w = window.innerWidth;
+      const k = Math.max(0.55, Math.min(1, h / 430, w / 760));
+      document.documentElement.style.setProperty('--k', k.toFixed(3));
+    };
+    fit(); window.addEventListener('resize', fit); window.addEventListener('orientationchange', () => setTimeout(fit, 250));
+    const s = (r, b, w) => ({ right: `calc(${r}px * var(--k, 1) + env(safe-area-inset-right))`, bottom: `calc(${b}px * var(--k, 1) + env(safe-area-inset-bottom))`, width: `calc(${w}px * var(--k, 1))`, height: `calc(${w}px * var(--k, 1))` });
     btn('ATK', 'attack', s(18, 28, 84), 'attack');
     btn('DASH', '', s(116, 18, 56), 'dash');
     btn('JUMP', '', s(112, 90, 50), 'jump');

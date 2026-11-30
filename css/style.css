@@ -228,15 +228,15 @@ input[type=color] { width: 38px; height: 30px; border: 1px solid var(--line-stro
 .touch { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
 .touch .zone-left { position: absolute; left: 0; bottom: 0; width: 45%; height: 60%; pointer-events: auto; }
 .touch .zone-cam { position: absolute; right: 0; top: 0; width: 55%; height: 100%; pointer-events: auto; }
-.joy-base { position: absolute; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; border: 2px solid rgba(200,190,255,.4); background: rgba(20,10,50,.25); pointer-events: none; }
+.joy-base { position: absolute; width: 104px; height: 104px; margin: -52px 0 0 -52px; border-radius: 50%; border: 2px solid rgba(200,190,255,.4); background: rgba(20,10,50,.25); pointer-events: none; }
 .joy-knob { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #d8ccff, #7a5cff); box-shadow: 0 0 16px rgba(150,120,255,.7); pointer-events: none; }
-.tbtn { position: absolute; border-radius: 50%; border: 2px solid rgba(220,210,255,.55); background: rgba(30,18,70,.5); display: flex; align-items: center; justify-content: center;
-  font-weight: 800; font-size: 12px; pointer-events: auto; text-shadow: 0 1px 2px #000; overflow: hidden; touch-action: none; }
+.tbtn { position: absolute; border-radius: 50%; border: 2px solid rgba(220,210,255,.55); background: rgba(30,18,70,.32); display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: calc(12px * var(--k, 1)); pointer-events: auto; text-shadow: 0 1px 2px #000; overflow: hidden; touch-action: none; }
 .tbtn.pressed { background: rgba(150,120,255,.55); transform: scale(.94); }
-.tbtn canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .85; }
+.tbtn canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .7; }
 .tbtn span { position: relative; z-index: 2; }
 .tbtn .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.65); z-index: 1; }
-.tbtn.attack { width: 84px; height: 84px; font-size: 14px; background: rgba(255,90,140,.4); border-color: #ffb3d1; }
+.tbtn.attack { font-size: calc(14px * var(--k, 1)); background: rgba(255,90,140,.3); border-color: #ffb3d1; }
 .tbtn.ultb { border-color: #ffd36a; background: rgba(255,200,90,.3); }
 .tbtn.ultb.ready { box-shadow: 0 0 22px rgba(255,210,100,.9); }
 body.touch-mode .hotbar, body.touch-mode .controls-help { display: none; }
@@ -350,3 +350,19 @@ body.touch-mode .hud-buttons .opt-hide { display: none; }
 /* full-screen layers must never swallow input meant for the canvas / their own buttons */
 #ui-root > .hud, #ui-root > .touch, #ui-root > .creator { pointer-events: none; }
 #ui-root > .touch .zone-left, #ui-root > .touch .zone-cam, #ui-root > .touch .tbtn { pointer-events: auto; }
+
+/* Very short landscape screens (phone inside a browser): compact HUD so the view stays clear */
+@media (max-height: 380px) {
+  .minimap { width: 74px !important; height: 74px !important; }
+  .top-right { gap: 4px; top: max(6px, env(safe-area-inset-top)); }
+  .hud-buttons { gap: 4px; }
+  .hud-buttons .btn { padding: 3px 6px; font-size: 11px; }
+  body.touch-mode .stat-block { width: min(170px, 30vw); top: max(6px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); }
+  .name-line { font-size: 12px; margin-bottom: 2px; gap: 5px; }
+  .name-line .lvl, .name-line .cls { font-size: 10px; }
+  .bar { height: 9px; margin-bottom: 2px; }
+  .bar > span { font-size: 8px; line-height: 8px; }
+  .bar.xp { height: 3px; }
+  .gold-line { font-size: 10px; gap: 8px; margin-top: 1px; }
+  .quest-tracker { top: 92px; width: 150px; font-size: 9px; }
+}
