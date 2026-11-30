@@ -15,6 +15,9 @@ import { CityLife } from '../world/CityLife.js';
 import { Legion } from '../kingdom/Legion.js';
 import { Royal } from '../kingdom/Royal.js';
 import { Factions } from '../world/Factions.js';
+import { ArtifactSystem } from '../economy/Artifacts.js';
+import { CombatFeel } from '../world/CombatFeel.js';
+import { Squad } from '../character/Squad.js';
 
 // ================================================================================================
 // Expansion Update 1 hub. Everything here hooks into the existing engine from the outside
@@ -70,13 +73,17 @@ export class Expansion {
     this.legion = new Legion(game, this);              // Expansion 2: legion siege battles
     this.royal = new Royal(game, this);                // royal governance
     this.factions = new Factions(game, this);          // world factions, bounties, rumours
-    { const R = this.residents, t = R.targets.bind(R); R.targets = () => { const a = t(), b = this.factions.target(); if (b) a.push(b); return a; }; }
+    this.artifacts = new ArtifactSystem(game, this);   // Expansion 3: 50 named artifacts
+    this.combat = new CombatFeel(game, this);          // skill clashes, boss shields, siege safety
+    this.squad = new Squad(game, this);                // 3-member squad, combo ultimates
+    { const R = this.residents, t = R.targets.bind(R); R.targets = () => { const a = t(), b = this.factions.target(); if (b) a.push(b); a.push(...this.artifacts.targets()); return a; }; }
     this.game.player.recalc(false);
     window.addEventListener('keydown', (e) => {
       if (this.game.mode !== 'play' || e.target.tagName === 'INPUT') return;
       if (e.code === 'KeyK') this.game.ui.openWin(this.classes.ui, 'class');
       else if (e.code === 'KeyO') this.game.ui.openWin(this.royal.ui, 'rule');
       else if (e.code === 'KeyY') this.game.ui.openWin(this.factions.ui, 'tower');
+      else if (e.code === 'KeyL') this.game.ui.openWin(this.artifacts.ui, 'equip');
     });
     this.install();
   }
@@ -103,7 +110,7 @@ export class Expansion {
     const W = g.world, dmgFn = W.damage.bind(W);
     W.damage = (target, amount, o = {}) => {
       const pl = g.player;
-      if (o.source === pl && target !== pl) amount *= this.outgoingMul(target, o);
+      if (o.source === pl && target !== pl) { amount *= this.outgoingMul(target, o); if (target.team === 'enemy') this.artifacts?.onPlayerHit(target, amount); }
       else if (target === pl) amount *= this.races.incomingMul(o) * (this.factions?.incomingMul(o.source) || 1);
       return dmgFn(target, amount, o);
     };
@@ -111,7 +118,7 @@ export class Expansion {
     const pl = g.player, addXp = pl.addXp.bind(pl);
     pl.addXp = (v) => addXp(v * (this.setup.origin === 'royal' ? 1.15 : 1));
     const recalc = pl.recalc.bind(pl);
-    pl.recalc = (fill) => { recalc(fill); if (this.setup.origin === 'wilderness') pl.maxSt = Math.round(pl.maxSt * 1.25); this.races.applyStats(pl); this.classes?.applyStats(pl); this.factions?.applyStats(pl); if (fill) { pl.st = pl.maxSt; pl.hp = pl.maxHp; pl.mp = pl.maxMp; } };
+    pl.recalc = (fill) => { recalc(fill); if (this.setup.origin === 'wilderness') pl.maxSt = Math.round(pl.maxSt * 1.25); this.races.applyStats(pl); this.classes?.applyStats(pl); this.factions?.applyStats(pl); this.artifacts?.applyStats(pl); if (fill) { pl.st = pl.maxSt; pl.hp = pl.maxHp; pl.mp = pl.maxMp; } };
     pl.recalc(false);
     bus.on('skill:cast', ({ ult }) => { if (ult) { const t = pl.lockTarget || pl.aimTarget; this.crater(t?.alive ? t.pos : pl.pos.clone().addScaledVector(new THREE.Vector3(Math.sin(pl.facing), 0, Math.cos(pl.facing)), 6), 5); } });
     for (const c of this.d.craters) this.buildCrater(c);
@@ -175,6 +182,7 @@ export class Expansion {
     this.snap = { pos: pl.pos.clone(), hp: pl.hp, mp: pl.mp, gold: pr.gold, xp: pr.xp, level: pr.level, time: g.sky.time, dungeon: g.dungeon.active?.id || null };
   }
   onPlayerDeath(pl) {
+    if (this.artifacts?.tryRevive(pl)) return true;
     if (this.setup.death !== 'chrono' || !this.snap) return false;
     const g = this.game, S = this.snap;
     if (S.dungeon && g.dungeon.active?.id !== S.dungeon) return false;   // the moment we'd rewind to no longer exists
@@ -213,6 +221,7 @@ export class Expansion {
     this.residents.update(dt);
     this.cityLife.update(dt);
     this.legion.update(dt); this.royal.update(dt); this.factions.update(dt); this.classes.update();
+    this.artifacts.update(dt); this.combat.update(dt); this.squad.update();
     this.cities.update(dt, g.elapsed);
     if (this.buff > 0) this.buff -= dt;
     // chrono snapshots: only in calm moments, never while a boss is near

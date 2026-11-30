@@ -231,6 +231,7 @@ export class Party {
     this.game = game;
     const s = game.state;
     if (!s.party) s.party = { recruited: {}, active: [], pets: [], activePet: null, mount: null };
+    for (const h of s.party.heroes || []) COMPANIONS[h.key] = h;      // heroes recruited from towns (Squad.js)
     this.d = s.party;
     this.ents = new Map();
     this.petEnt = null;

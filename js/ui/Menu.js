@@ -80,6 +80,7 @@ export class Menu {
         </div>
         <div class="three">
           <button class="btn" data-m="classui">⚔ Class & Core (K)</button><button class="btn" data-m="royal">👑 Governance (O)</button><button class="btn" data-m="factions">🏛 Factions (Y)</button>
+          <button class="btn" data-m="artifacts">🏺 Artifacts (L)</button><button class="btn" data-m="party">👥 Squad (P)</button>
         </div>
         <button class="btn ${g.state.creative ? 'on' : ''}" data-m="creative">✨ Isekai God Mode: ${g.state.creative ? 'ON' : 'OFF'}</button>
         <div class="muted" style="font-size:13px">${k.founded ? `👑 ${k.d.name} · Day ${k.d.day} · 👥 ${k.population} · 💰 Treasury ${Math.round(k.d.treasury)}` : '👑 No kingdom yet — raise the banner at the Sovereign Frontier'}<br>⚔ Kills: ${g.player.progress.kills} · Lv.${g.player.level} · Guild ${g.guild.rankName}-Rank · Skills learned: ${g.player.progress.unlocked.length}</div>
@@ -131,6 +132,7 @@ export class Menu {
         case 'save': g.save(); bus.emit('toast', { text: '💾 Game saved.' }); break;
         case 'classui': g.ui.openWin(g.expansion.classes.ui, 'class'); break;
         case 'royal': g.ui.openWin(g.expansion.royal.ui, 'rule'); break;
+        case 'artifacts': g.ui.openWin(g.expansion.artifacts.ui, 'equip'); break;
         case 'factions': g.ui.openWin(g.expansion.factions.ui, 'tower'); break;
         case 'worldsetup': this.pause.classList.add('hidden'); g.ui.worldSetup.open(true); break;
         case 'reset': if (confirm('Start a new reincarnation? Current progress will be erased.')) { g.newGame(g.state.creative ? 'god' : 'new'); } break;
