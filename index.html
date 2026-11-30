@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0820">
+<title>Isekai Chronicles</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<script>
+  // Resolve Three.js: prefer the bundled offline copy, fall back to the ES-module CDN.
+  (function () {
+    var local = './vendor/three.module.js';
+    var cdn = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+    var url = cdn;
+    try {
+      var x = new XMLHttpRequest();
+      x.open('HEAD', local, false);
+      x.send();
+      if (x.status >= 200 && x.status < 400) url = local;
+    } catch (e) { /* offline file:// or blocked: use CDN */ }
+    var im = document.createElement('script');
+    im.type = 'importmap';
+    im.textContent = JSON.stringify({ imports: { three: url } });
+    document.currentScript.after(im);
+  })();
+</script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="ui-root"></div>
+  <div id="boot">
+    <div class="boot-title">ISEKAI CHRONICLES</div>
+    <div class="boot-sub">Summoning another world…</div>
+    <div class="boot-bar"><div id="boot-fill"></div></div>
+    <noscript>JavaScript is required.</noscript>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

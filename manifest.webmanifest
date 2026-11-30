@@ -1,0 +1,11 @@
+{
+  "name": "Isekai Chronicles",
+  "short_name": "Isekai",
+  "description": "3D anime isekai open-world action RPG & kingdom simulation — fully procedural, runs offline.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b0820",
+  "theme_color": "#0b0820",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
