@@ -1,3 +1,4 @@
+import { kingdomUnlocked, KINGDOM_REQ } from '../core/Progression.js';
 import { el } from '../core/utils.js';
 import { bus } from '../core/EventBus.js';
 import { REGIONS } from '../world/Regions.js';
@@ -71,7 +72,9 @@ export class Dialog {
       case 'merchant': return this.show({ name: n.name, sub: 'Merchant', icon: '💰' }, 'Welcome, welcome! Finest goods this side of the realm. Gold talks, friend.', [{ label: '🛒 Trade', cls: 'primary', fn: () => ui.openInventory('shop', { shop: n.opts.shop || 'village' }) }]);
       case 'blacksmith': return this.show({ name: n.name, sub: 'Blacksmith', icon: '⚒' }, 'Bring me ore and I\'ll forge you a blade fit for a hero. Push a weapon to +10 and I can even make it EVOLVE.', [{ label: '⚒ Forge & Refine', cls: 'primary', fn: () => ui.openInventory('forge', { station: 'forge' }) }]);
       case 'alchemist': return this.show({ name: n.name, sub: 'Alchemist', icon: '⚗' }, 'Herbs in, miracles out! Potions, elixirs, taming charms… even Phoenix Feathers if you\'re brave.', [{ label: '⚗ Brew Potions', cls: 'primary', fn: () => ui.openInventory('alchemy', { station: 'alchemy' }) }]);
-      case 'guild': return this.show({ name: n.name, sub: 'Adventurer\'s Guild HQ', icon: '📜' }, `Welcome back, ${g.guild.rankName}-Rank ${g.player.name}! The Quest Board is updated every few minutes.`, [{ label: '📜 Quest Board', cls: 'primary', fn: () => ui.openGuild('board') }, { label: '🏅 Rank & Rivals', fn: () => ui.openGuild('rank') }]);
+      case 'guild':
+        if (!g.guild.registered) return this.show({ name: n.name, sub: 'Adventurer\'s Guild — Reception', icon: '🪪' }, `Welcome to the Adventurer's Guild! Hmm, a new face… You're not registered yet, are you?<br><br>Registration is free. You'll start at <b>F-Rank</b> — the bottom — and climb by completing quests. Shall I make your Adventurer Card, ${g.player.name}?`, [{ label: '📝 Register as Adventurer', cls: 'primary', fn: () => { g.guild.register(); this.npc(n); } }]);
+        return this.show({ name: n.name, sub: 'Adventurer\'s Guild HQ', icon: '📜' }, `Welcome back, ${g.guild.rankName}-Rank ${g.player.name}! The Quest Board is updated every few minutes.`, [{ label: '📜 Quest Board', cls: 'primary', fn: () => ui.openGuild('board') }, { label: '🏅 Rank & Rivals', fn: () => ui.openGuild('rank') }]);
       case 'companion': {
         const k = n.companionKey, C = COMPANIONS[k], P = g.party;
         const ok = P.canRecruit(k);
@@ -83,7 +86,9 @@ export class Dialog {
         let text = key === 'netheris'
           ? 'Kneel, otherworlder… or burn. My legions march beneath the Blood Moon. Every kingdom will fall into my shadow.'
           : `Greetings, ${g.player.name}. ${R.desc}`;
-        if (key === 'aurelia' && !K.founded) text += '<br><br>The south-western Frontier is unclaimed. Raise the Sovereign Banner there to found your own kingdom — Aurelia will recognise you.';
+        if (key === 'aurelia' && !K.founded) text += kingdomUnlocked(g)
+          ? '<br><br>The south-western Frontier is unclaimed. Raise the Sovereign Banner there to found your own kingdom — Aurelia will recognise you.'
+          : `<br><br><span class="muted">An otherworlder with no name to their credit? Prove yourself first — reach <b>Lv ${KINGDOM_REQ.level}</b> and <b>Guild D-Rank</b>, and perhaps the crown will grant you land of your own.</span>`;
         if (K.founded) text += `<br><br><b>Relations:</b> ${rel} · <b>Status:</b> ${DIPLO_STATUS[st]}`;
         const opts = [];
         if (K.founded) opts.push({ label: '🤝 Diplomacy', cls: 'primary', fn: () => ui.openKingdom('diplomacy') });
@@ -96,6 +101,10 @@ export class Dialog {
   }
   found() {
     const g = this.game;
+    if (!kingdomUnlocked(g)) {
+      return this.show({ name: 'Sovereign Banner', sub: 'Unclaimed Frontier', icon: '🔒' },
+        `These lands await a ruler — but no one will follow a nameless wanderer.<br><br>To found a kingdom you need: <b>Lv ${KINGDOM_REQ.level}</b> (you are Lv ${g.player.level}) and <b>Guild D-Rank</b> (you are ${g.guild.registered ? g.guild.rankName + '-Rank' : 'not registered'}).`, []);
+    }
     this.show({ name: 'Sovereign Banner', sub: 'Unclaimed Frontier', icon: '🚩' },
       `These fertile lands await a ruler. Founding a kingdom costs <b>1000 gold</b>${g.state.creative ? ' (free in God Mode)' : ''}. You will gain a Castle Keep, Throne Hall, houses and a farm, and can govern taxes, edicts, ministers, diplomacy and armies.<br><br><input type="text" maxlength="28" value="Kingdom of ${g.player.name}" style="width:100%">`,
       [{ label: '👑 Found Kingdom', cls: 'gold', fn: () => { const nm = this.root.querySelector('input').value; if (g.kingdom.found(nm)) g.ui.closeAll(); } }]);

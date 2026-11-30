@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Quality presets tuned for 60fps on mobile (low) through desktop (high).
 export const QUALITY = {
-  low:    { pixelRatio: 0.75, shadows: false, shadowSize: 512,  particles: 1200, props: 0.35, grass: 0,    outline: false, fogFar: 260, antialias: false },
+  low:    { pixelRatio: 0.75, shadows: false, shadowSize: 512,  particles: 1200, props: 0.35, grass: 1400,    outline: false, fogFar: 260, antialias: false },
   medium: { pixelRatio: 1.0,  shadows: true,  shadowSize: 1024, particles: 3000, props: 0.7,  grass: 2500, outline: true,  fogFar: 420, antialias: false },
   high:   { pixelRatio: 2.0,  shadows: true,  shadowSize: 2048, particles: 6000, props: 1.0,  grass: 7000, outline: true,  fogFar: 600, antialias: true },
 };

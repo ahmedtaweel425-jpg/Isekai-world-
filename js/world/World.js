@@ -92,9 +92,28 @@ export class World {
   clampToWorld(p) { if (this.game.dungeon?.contains(p.x, p.z)) return; const m = HALF - 8; if (p.x > m) p.x = m; if (p.x < -m) p.x = -m; if (p.z > m) p.z = m; if (p.z < -m) p.z = -m; }
   add(e) {
     this.entities.push(e);
+    this.addBlobShadow(e);
     const ol = this.game.renderer.q.outline;
     e.root.traverse((o) => { if (o.userData.outline) o.visible = ol; });
     return e;
+  }
+  // Soft round contact shadow under characters (cheap stand-in when real shadows are off on phones).
+  addBlobShadow(e) {
+    if (e.root.userData.blob || e.kind === 'caravan') return;
+    if (!World._blob) {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+      gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(0.6, 'rgba(0,0,0,.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c);
+      World._blob = { geo: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat: new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }) };
+    }
+    const m = new THREE.Mesh(World._blob.geo, World._blob.mat);
+    const s = Math.max(1.1, (e.radius || 0.5) * 3);
+    m.scale.set(s, 1, s); m.position.y = 0.06; m.renderOrder = 1;
+    m.userData.blobShadow = true;
+    m.visible = !this.game.renderer.q.shadows;
+    e.root.add(m); e.root.userData.blob = m;
   }
   enemyCount() { let n = 0; for (const e of this.entities) if (e.team === 'enemy' && e.alive && e.kind !== 'summon') n++; return n; }
 

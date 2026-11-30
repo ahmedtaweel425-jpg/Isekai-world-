@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildStructure, STRUCTURES } from '../kingdom/Architecture.js';
+import { MeshKit } from '../character/CharacterBuilder.js';
 import { BUILDINGS } from '../kingdom/Buildings.js';
 import { REGIONS, CIRCLES, VILLAGES, DUNGEONS, NODE_FIELDS } from './Regions.js';
 import { NPC } from './Allies.js';
@@ -41,6 +42,7 @@ export class WorldBuilder {
     const def = STRUCTURES[type] || BUILDINGS[type] || { w: 4, d: 4 };
     const res = buildStructure(type, opts.seed ?? Math.floor(this.rng() * 1e6), opts.level || 1, opts);
     const y = opts.y ?? this.ground(x, z, def.w, def.d, yaw) - (opts.sink ?? 0.3);
+    MeshKit.texturize(res.group);
     res.group.position.set(x, y, z);
     res.group.rotation.y = yaw;
     if (opts.scale) res.group.scale.setScalar(opts.scale);

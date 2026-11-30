@@ -130,7 +130,7 @@ class Game {
     this.particles?.setScale(this.renderer.renderer.domElement.height);
     this.sky?.setShadowSize(q.shadowSize);
     this.props?.applyQuality(q);
-    if (this.world) for (const e of this.world.entities) e.root.traverse((o) => { if (o.userData.outline) o.visible = q.outline; });
+    if (this.world) for (const e of this.world.entities) { e.root.traverse((o) => { if (o.userData.outline) o.visible = q.outline; }); if (e.root.userData.blob) e.root.userData.blob.visible = !q.shadows; }
   }
   newGame(kind) {
     try { localStorage.removeItem('isekai-chronicles-save-v2'); } catch { /* ignore */ }

@@ -1,3 +1,4 @@
+import { isZero, slotCount, SLOT_LEVELS, CLASS_SKILL_LEVELS, ULT_LEVEL } from '../core/Progression.js';
 import * as THREE from 'three';
 import { Entity } from '../world/Entity.js';
 import { buildCharacter } from './CharacterBuilder.js';
@@ -73,12 +74,42 @@ export class Player extends Entity {
   onEquipChanged() { this.rebuild(); this.recalc(); }
   ensureStarterSkills() {
     const pr = this.progress;
+    if (isZero(this.state)) {
+      // Story mode: only the class skills earned so far (the first one at Lv 1), ultimate from Lv 10.
+      CLASS_SKILL_LEVELS.forEach((l, i) => { if (pr.level >= l && this.cls.skills[i]) this.learn(this.cls.skills[i], true); });
+      if (pr.level >= ULT_LEVEL) { this.learn(this.cls.ultimate, true); if (!pr.ultimate) pr.ultimate = this.cls.ultimate; }
+      if (!pr.active.some(Boolean)) pr.active[0] = this.cls.skills[0];
+      return;
+    }
     const set = new Set(pr.unlocked);
     for (const id of this.cls.skills) set.add(id);
     set.add(this.cls.ultimate);
     pr.unlocked = [...set];
     if (!pr.active.some(Boolean)) pr.active = this.cls.skills.slice(0, 6);
     if (!pr.ultimate) pr.ultimate = this.cls.ultimate;
+  }
+  levelMilestones(L) {
+    const pr = this.progress;
+    const si = SLOT_LEVELS.indexOf(L);
+    if (si > 0) bus.emit('toast', { text: `🔓 Skill slot ${si + 1} unlocked!`, cls: 'levelup' });
+    const ci = CLASS_SKILL_LEVELS.indexOf(L);
+    if (ci > 0 && this.cls.skills[ci]) {
+      const id = this.cls.skills[ci];
+      this.learn(id);
+    }
+    // fill any free unlocked slot with learned class skills, in order
+    const n = slotCount(this.state);
+    for (const id of this.cls.skills) {
+      if (!pr.unlocked.includes(id) || pr.active.includes(id)) continue;
+      const free = pr.active.findIndex((x, i) => i < n && !x);
+      if (free < 0) break;
+      pr.active[free] = id;
+    }
+    if (L === ULT_LEVEL) {
+      this.learn(this.cls.ultimate, true);
+      if (!pr.ultimate) pr.ultimate = this.cls.ultimate;
+      bus.emit('toast', { text: `★ Ultimate awakened: ${SKILL_MAP.get(this.cls.ultimate)?.name || 'Ultimate'}!`, cls: 'levelup' });
+    }
   }
   isUnlocked(skill) { return this.creative || this.progress.unlocked.includes(skill.id); }
   learn(id, quiet = false) {
@@ -173,7 +204,7 @@ export class Player extends Entity {
     while (pr.xp >= this.state.xpToNext(pr.level)) {
       pr.xp -= this.state.xpToNext(pr.level);
       pr.level++; leveled = true;
-      this.learnRandomSkill(1);
+      if (isZero(this.state)) this.levelMilestones(pr.level); else this.learnRandomSkill(1);
     }
     if (leveled) {
       this.recalc(true);
@@ -289,6 +320,7 @@ export class Player extends Entity {
     if (hits) this.world.game.rig.addShake(0.08 + hits * 0.02);
   }
   castSlot(i) {
+    if (i >= slotCount(this.state)) { bus.emit('toast', { text: `🔒 Skill slot ${i + 1} unlocks at Lv ${SLOT_LEVELS[i] ?? '?'}` }); return; }
     const id = this.progress.active[i];
     const skill = id && SKILL_MAP.get(id);
     if (!skill) { bus.emit('toast', { text: 'Empty skill slot — open the Grimoire (G) to bind skills.' }); return; }
@@ -311,6 +343,7 @@ export class Player extends Entity {
     return true;
   }
   castUltimate() {
+    if (isZero(this.state) && !this.progress.ultimate) { bus.emit('toast', { text: `🔒 Your Ultimate awakens at Lv ${ULT_LEVEL}` }); return; }
     if (this.ult < 100 && !this.godMode) { bus.emit('toast', { text: `Ultimate charging… ${Math.floor(this.ult)}%` }); return; }
     const skill = SKILL_MAP.get(this.progress.ultimate) || SKILL_MAP.get(this.cls.ultimate);
     if (!skill) return;

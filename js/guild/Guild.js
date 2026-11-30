@@ -124,14 +124,23 @@ export class Guild {
   constructor(game) {
     this.game = game;
     const s = game.state;
-    if (!s.guild) s.guild = { points: 0, rank: 0, active: [], board: [], completed: 0, boardT: 0 };
+    if (!s.guild) s.guild = { points: 0, rank: 0, active: [], board: [], completed: 0, boardT: 0, registered: s.progress.zeroStart !== true };
     this.d = s.guild;
+    if (this.d.registered === undefined) this.d.registered = true; // older saves were always registered
     this.rivals = RIVALS.map((r, i) => ({ ...r, center: new THREE.Vector3(), wi: 0, waypoints: [], ents: [], i }));
     if (!this.d.board.length) this.refreshBoard();
     bus.on('kill', (e) => this.onKill(e));
   }
   get rank() { return this.d.rank; }
   get rankName() { return RANKS[this.d.rank]; }
+  get registered() { return !!this.d.registered || this.game.state.creative; }
+  register() {
+    if (this.d.registered) return;
+    this.d.registered = true; this.d.rank = 0; this.d.points = 0;
+    bus.emit('toast', { text: '🪪 Adventurer Card issued — you are now an F-Rank Adventurer!', cls: 'levelup' });
+    this.game.audio.play('levelup');
+    this.game.state.save();
+  }
   spawnRivals() {
     const pts = [...CIRCLES.map((c) => new THREE.Vector3(c.x, 0, c.z)), ...VILLAGES.map((v) => new THREE.Vector3(v.x, 0, v.z))];
     for (const P of this.rivals) {
@@ -145,6 +154,7 @@ export class Guild {
     }
   }
   addPoints(n) {
+    if (!this.registered) return;
     this.d.points += n;
     while (this.d.rank < RANKS.length - 1 && this.d.points >= RANK_PTS[this.d.rank + 1]) {
       this.d.rank++;
@@ -185,6 +195,7 @@ export class Guild {
   }
   refreshBoard() { this.d.board = Array.from({ length: 8 }, () => this.makeQuest()); this.d.boardT = 300; }
   accept(id) {
+    if (!this.registered) { bus.emit('toast', { text: '📜 Register at the Adventurer\'s Guild in Aurelia first.' }); return; }
     if (this.d.active.length >= 3) { bus.emit('toast', { text: 'You can only take 3 quests at once.' }); return; }
     const q = this.d.board.find((x) => x.id === id);
     if (!q) return;

@@ -33,6 +33,7 @@ export const defaultProgress = () => ({
   ultimate: null,
   kills: 0,
   playTime: 0,
+  zeroStart: true,      // story mode: start from zero (1 skill, unregistered, no kingdom)
 });
 
 export const defaultSettings = () => ({
@@ -51,6 +52,15 @@ export class GameState {
     this.creativeOpts = Object.assign({ infinite: true, flight: false, speed: false, oneHit: false }, save?.creativeOpts || {});
     this.world = save?.world || null; // {x,z,time}
     for (const k of EXTRA) this[k] = save?.[k] || null;
+    if (save && save.progress && save.progress.zeroStart === undefined) {
+      // Older save. A hero who has barely started gets the new zero-to-hero start; anyone further along keeps their progress.
+      const fresh = (save.progress.level || 1) <= 2 && !(save.guild?.points) && !save.kingdom?.founded && !this.creative;
+      this.progress.zeroStart = fresh;
+      if (fresh) {
+        Object.assign(this.progress, { unlocked: [], active: [null, null, null, null, null, null], ultimate: null });
+        if (this.guild) this.guild.registered = false;
+      }
+    }
   }
   _read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
   saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); } catch { /* ignore */ } }

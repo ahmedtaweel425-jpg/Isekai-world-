@@ -122,7 +122,7 @@ export class Props {
   }
   applyQuality(q) {
     for (const g of this.groups) {
-      const f = g.userData.kind === 'grass' ? (q.grass > 0 ? Math.min(1, q.grass / 7000) : 0) : q.props;
+      const f = g.userData.kind === 'grass' ? (q.grass > 0 ? Math.min(1, q.grass / 7000) : 0) : g.userData.kind === 'tree' ? Math.max(q.props, 0.65) : q.props;
       g.count = Math.floor(g.userData.total * f);
       g.visible = g.count > 0;
       if (g.userData.kind === 'tree' || g.userData.kind === 'rock') g.castShadow = q.shadows;

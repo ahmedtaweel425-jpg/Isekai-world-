@@ -1,3 +1,4 @@
+import { slotCount, SLOT_LEVELS } from '../core/Progression.js';
 import { el, hexToCss } from '../core/utils.js';
 import { SKILLS, SKILL_MAP, PASSIVES, PASSIVE_MAP, RARITY, searchSkills, COMBO_COUNT } from '../skills/SkillDatabase.js';
 import { ELEMENTS, ELEMENT_KEYS, FORMS, FORM_KEYS, MODIFIERS, MOD_KEYS, STATUS } from '../skills/Elements.js';
@@ -144,7 +145,9 @@ export class Grimoire {
     const d = this.detail, s = this.sel;
     const pr = this.pl.progress;
     const isPassive = s && PASSIVE_MAP.has(s.id);
-    const slotHtml = pr.active.map((id, i) => `<div class="lslot ${!isPassive && this.target === i ? 'target' : ''}" data-slot="${i}"><canvas></canvas><em>${i + 1}</em></div>`).join('');
+    const nSlots = slotCount(this.game.state);
+    const slotHtml = pr.active.map((id, i) => i < nSlots ? `<div class="lslot ${!isPassive && this.target === i ? 'target' : ''}" data-slot="${i}"><canvas></canvas><em>${i + 1}</em></div>`
+      : (SLOT_LEVELS[i] ? `<div class="lslot locked" title="Unlocks at Lv ${SLOT_LEVELS[i]}" style="display:flex;align-items:center;justify-content:center;font-size:11px;opacity:.55">🔒 Lv${SLOT_LEVELS[i]}</div>` : '')).join('');
     const pasHtml = pr.passive.map((id, i) => `<div class="lslot ${isPassive && this.target === i ? 'target' : ''}" data-pslot="${i}" title="${id ? PASSIVE_MAP.get(id)?.name : 'Empty'}" style="display:flex;align-items:center;justify-content:center;font-size:11px;text-align:center;padding:2px">${id ? PASSIVE_MAP.get(id)?.name : '—'}</div>`).join('');
     let body = '';
     if (!s) body = '<div class="muted">Select a skill.</div>';
@@ -174,7 +177,7 @@ export class Grimoire {
           ${s.unique ? `<button class="btn gold small" data-ult ${unlocked ? '' : 'disabled'}>★ Set as Ultimate (R)</button>` : ''}
           <button class="btn pink small" data-test ${unlocked ? '' : 'disabled'}>▶ Test Cast</button>
         </div>
-        <div class="row"><span class="muted">Bind:</span>${[0, 1, 2, 3, 4, 5].map((i) => `<button class="btn small" data-bind="${i}" ${unlocked ? '' : 'disabled'}>${i + 1}</button>`).join('')}</div>
+        <div class="row"><span class="muted">Bind:</span>${Array.from({ length: slotCount(this.game.state) }, (_, i) => i).map((i) => `<button class="btn small" data-bind="${i}" ${unlocked ? '' : 'disabled'}>${i + 1}</button>`).join('')}</div>
         ${unlocked ? '' : '<div class="muted" style="font-size:12px">Learn by levelling up, defeating bosses, or enable ✨ God Mode to unlock all 1,500+ skills instantly.</div>'}`;
     }
     d.innerHTML = `${body}
@@ -201,13 +204,14 @@ export class Grimoire {
   }
   bind(s, i) {
     if (!s || PASSIVE_MAP.has(s.id)) return;
+    if (i >= slotCount(this.game.state)) { bus.emit('toast', { text: `🔒 Slot ${i + 1} unlocks at Lv ${SLOT_LEVELS[i]}` }); return; }
     if (!this.pl.isUnlocked(s)) { bus.emit('toast', { text: '🔒 Skill not learned yet (enable God Mode for all skills).' }); return; }
     const pr = this.pl.progress;
     const prev = pr.active.indexOf(s.id);
     if (prev >= 0 && prev !== i) pr.active[prev] = pr.active[i];
     pr.active[i] = s.id;
     this.game.audio.play('shield');
-    this.target = (i + 1) % 6;
+    this.target = (i + 1) % slotCount(this.game.state);
     this.renderDetail();
     this.game.state.save();
   }

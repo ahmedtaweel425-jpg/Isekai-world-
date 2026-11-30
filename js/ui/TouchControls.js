@@ -1,8 +1,20 @@
 import { el } from '../core/utils.js';
 import { SKILL_MAP } from '../skills/SkillDatabase.js';
 import { drawSkillIcon } from '../skills/SkillIcons.js';
+import { slotCount } from '../core/Progression.js';
 
-// Ergonomic mobile controls: floating left joystick, right-side camera swipe, action cluster + 6 skill buttons.
+// Mobile controls: floating left joystick, right-side camera swipe, and a compact bottom-right arc
+// around the Attack button. Skill slots appear as they unlock; USE / RIDE only show when useful.
+// All positions are polar offsets from the Attack button's centre, scaled by --k (screen height).
+const C = { x: 60, y: 60 };          // Attack button centre, measured from the bottom-right corner
+const polar = (deg, r) => { const a = deg * Math.PI / 180; return [-Math.cos(a) * r, Math.sin(a) * r]; }; // [left, up]
+const LAYOUT = {
+  attack: [0, 0, 78],
+  dash: [...polar(185, 84), 46], jump: [...polar(150, 84), 46], parry: [...polar(115, 84), 46], ult: [...polar(78, 92), 50],
+  skills: [178, 152, 126, 100].map((d) => [...polar(d, 150), 46]),
+  use: [215, 8, 54], potion: [215, 64, 38], ride: [215, 110, 40], lock: [215, 154, 36], descend: [270, 64, 38],
+};
+
 export class TouchControls {
   constructor(game) {
     this.game = game;
@@ -14,7 +26,7 @@ export class TouchControls {
     const zoneL = root.querySelector('.zone-left'), zoneC = root.querySelector('.zone-cam');
     const base = root.querySelector('.joy-base'), knob = root.querySelector('.joy-knob');
     let joyId = null, jx = 0, jy = 0;
-    const R = 52;
+    const R = 48;
     zoneL.addEventListener('touchstart', (e) => {
       e.preventDefault(); game.audio.init();
       const t = e.changedTouches[0]; joyId = t.identifier; jx = t.clientX; jy = t.clientY;
@@ -29,7 +41,6 @@ export class TouchControls {
           if (d > R) { dx = dx / d * R; dy = dy / d * R; }
           knob.style.left = (jx + dx) + 'px'; knob.style.top = (jy + dy) + 'px';
           input.touchMove.x = dx / R; input.touchMove.y = -dy / R;
-          input.setHold('dash', d > R * 1.6 && false);
         } else if (t.identifier === this.camId) {
           input.lookDX += (t.clientX - this.cx) * 1.9; input.lookDY += (t.clientY - this.cy) * 1.5;
           this.cx = t.clientX; this.cy = t.clientY;
@@ -46,9 +57,21 @@ export class TouchControls {
     window.addEventListener('touchend', end); window.addEventListener('touchcancel', end);
     zoneC.addEventListener('touchstart', (e) => { e.preventDefault(); game.audio.init(); const t = e.changedTouches[0]; this.camId = t.identifier; this.cx = t.clientX; this.cy = t.clientY; }, { passive: false });
 
-    const btn = (label, cls, style, action, opts = {}) => {
+    // Scale the whole cluster to the screen so short landscape phones stay uncluttered.
+    const fit = () => {
+      const k = Math.max(0.6, Math.min(1, window.innerHeight / 400, window.innerWidth / 700));
+      document.documentElement.style.setProperty('--k', k.toFixed(3));
+    };
+    fit(); window.addEventListener('resize', fit); window.addEventListener('orientationchange', () => setTimeout(fit, 250));
+
+    const place = ([left, up, w]) => ({
+      right: `calc(${(C.x + left - w / 2).toFixed(1)}px * var(--k, 1) + env(safe-area-inset-right))`,
+      bottom: `calc(${(C.y + up - w / 2).toFixed(1)}px * var(--k, 1) + env(safe-area-inset-bottom))`,
+      width: `calc(${w}px * var(--k, 1))`, height: `calc(${w}px * var(--k, 1))`,
+    });
+    const btn = (label, cls, spot, action, opts = {}) => {
       const b = el('div', 'tbtn ' + cls, (opts.icon ? '<canvas width="64" height="64"></canvas>' : '') + '<div class="cd"></div><span>' + label + '</span>');
-      Object.assign(b.style, style);
+      Object.assign(b.style, place(spot));
       b.addEventListener('touchstart', (e) => {
         e.preventDefault(); e.stopPropagation(); game.audio.init();
         b.classList.add('pressed');
@@ -59,46 +82,42 @@ export class TouchControls {
       root.appendChild(b);
       return b;
     };
-    // Scale the whole button cluster to the screen height so short landscape phones don't get crowded.
-    const fit = () => {
-      const h = window.innerHeight, w = window.innerWidth;
-      const k = Math.max(0.55, Math.min(1, h / 430, w / 760));
-      document.documentElement.style.setProperty('--k', k.toFixed(3));
-    };
-    fit(); window.addEventListener('resize', fit); window.addEventListener('orientationchange', () => setTimeout(fit, 250));
-    const s = (r, b, w) => ({ right: `calc(${r}px * var(--k, 1) + env(safe-area-inset-right))`, bottom: `calc(${b}px * var(--k, 1) + env(safe-area-inset-bottom))`, width: `calc(${w}px * var(--k, 1))`, height: `calc(${w}px * var(--k, 1))` });
-    btn('ATK', 'attack', s(18, 28, 84), 'attack');
-    btn('DASH', '', s(116, 18, 56), 'dash');
-    btn('JUMP', '', s(112, 90, 50), 'jump');
-    btn('PARRY', '', s(22, 126, 56), 'parry');
-    this.ultBtn = btn('ULT', 'ultb', s(182, 106, 58), 'ult', { icon: true });
-    btn('LOCK', '', s(96, 156, 44), 'lock');
-    this.flyDown = btn('▼', '', s(186, 176, 40), 'descend');
-    this.useBtn = btn('USE', '', s(250, 132, 50), 'interact');
-    btn('RIDE', '', s(306, 132, 50), 'mount');
-    btn('🧪', '', s(362, 132, 50), 'potion');
-    this.skillBtns = [];
-    for (let i = 0; i < 6; i++) {
-      const col = i % 3, row = Math.floor(i / 3);
-      const b = btn(String(i + 1), '', s(250 + col * 56, 18 + row * 56, 50), 'skill' + (i + 1), { icon: true });
-      this.skillBtns.push({ b, cv: b.querySelector('canvas'), cd: b.querySelector('.cd'), id: undefined });
-    }
+    btn('ATK', 'attack', LAYOUT.attack, 'attack');
+    btn('DASH', 'small', LAYOUT.dash, 'dash');
+    btn('JUMP', 'small', LAYOUT.jump, 'jump');
+    btn('PARRY', 'small', LAYOUT.parry, 'parry');
+    this.ultBtn = btn('ULT', 'ultb', LAYOUT.ult, 'ult', { icon: true });
+    this.useBtn = btn('USE', 'ctx', LAYOUT.use, 'interact');
+    btn('🧪', 'mini', LAYOUT.potion, 'potion');
+    this.rideBtn = btn('RIDE', 'ctx mini', LAYOUT.ride, 'mount');
+    btn('LOCK', 'mini', LAYOUT.lock, 'lock');
+    this.flyDown = btn('▼', 'mini', LAYOUT.descend, 'descend');
+    this.skillBtns = LAYOUT.skills.map((spot, i) => {
+      const b = btn(String(i + 1), 'skill', spot, 'skill' + (i + 1), { icon: true });
+      return { b, cv: b.querySelector('canvas'), cd: b.querySelector('.cd'), id: undefined };
+    });
   }
   setVisible(v) { this.root.style.display = v ? '' : 'none'; }
+  show(b, on) { const d = on ? '' : 'none'; if (b.style.display !== d) b.style.display = d; }
   update() {
-    const pl = this.game.player, pr = pl.progress;
+    const g = this.game, pl = g.player, pr = pl.progress;
+    const n = Math.min(4, slotCount(g.state));
     this.skillBtns.forEach((s, i) => {
+      this.show(s.b, i < n);
       const id = pr.active[i] || null;
       if (s.id !== id) { s.id = id; drawSkillIcon(s.cv, id ? SKILL_MAP.get(id) : null, 64); }
       const sk = id && SKILL_MAP.get(id);
       const cd = sk ? pl.cooldowns.get(sk.id) || 0 : 0;
       s.cd.style.height = sk && cd > 0 ? (cd / sk.cd * 100) + '%' : '0';
     });
-    if (this._ult !== pr.ultimate) { this._ult = pr.ultimate; drawSkillIcon(this.ultBtn.querySelector('canvas'), SKILL_MAP.get(pr.ultimate), 64); }
+    this.show(this.ultBtn, !!pr.ultimate);
+    if (pr.ultimate && this._ult !== pr.ultimate) { this._ult = pr.ultimate; drawSkillIcon(this.ultBtn.querySelector('canvas'), SKILL_MAP.get(pr.ultimate), 64); }
     this.ultBtn.querySelector('.cd').style.height = (100 - pl.ult) + '%';
     this.ultBtn.classList.toggle('ready', pl.ult >= 100);
-    this.flyDown.style.display = pl.flyingMode ? '' : 'none';
-    this.useBtn.style.boxShadow = this.game.ui.hud.touchHint ? '0 0 18px #ffd36a' : '';
-    this.useBtn.style.borderColor = this.game.ui.hud.touchHint ? '#ffd36a' : '';
+    this.show(this.flyDown, !!pl.flyingMode);
+    // contextual buttons: USE only near an NPC / door / node / tameable beast, RIDE only when you own a mount
+    this.show(this.useBtn, !!g.ui.hud.touchHint);
+    this.show(this.rideBtn, !!(pl.mounted || g.party?.d?.mount));
+    this.rideBtn.querySelector('span').textContent = pl.mounted ? 'OFF' : 'RIDE';
   }
 }

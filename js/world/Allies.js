@@ -217,6 +217,7 @@ export class NPC extends Entity {
     if (opts.app) app = { ...app, ...opts.app };
     super(world, { team: 'neutral', kind: 'npc', name, hp: 999, radius: 0.45 });
     this.role = role; this.opts = opts; this.companionKey = opts.companion;
+    if (role === 'guild' && !world.guildClerk) world.guildClerk = this;
     const C = role === 'companion' ? COMPANIONS[opts.companion] : null;
     this.rig = C?.monster === 'slime' ? buildSlime(0x7ad8ff, 1.3, 0xc070ff) : buildCharacter({ ...app, outline: true });
     this.root.add(this.rig.root);

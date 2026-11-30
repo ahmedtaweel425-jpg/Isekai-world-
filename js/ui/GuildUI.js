@@ -7,6 +7,11 @@ export class GuildUI extends Window {
   get G() { return this.game.guild; }
   renderBody(B) {
     const G = this.G, d = G.d;
+    if (!G.registered) {
+      this.extra.innerHTML = '<b style="color:#a0a0a0">Unregistered</b>';
+      B.innerHTML = `<div class="card"><div class="t">🪪 You are not an adventurer yet</div><div class="s">Walk into the <b>Adventurer's Guild HQ</b> in Aurelia (the 📜 marker on your minimap) and speak to the <b>Guild Clerk</b> at the counter to register and receive your F-Rank Adventurer Card.</div><div class="s">Only registered adventurers can take quests and earn guild rank.</div></div>`;
+      return;
+    }
     this.extra.innerHTML = `<b style="color:${RANK_COLORS[d.rank]}">${RANKS[d.rank]}-Rank</b> <span class="muted">· ${d.points} pts · ${d.completed} quests done</span>`;
     const qcard = (q, active) => `<div class="card ${q.rank > d.rank + 1 && !active && !this.game.state.creative ? 'dim' : ''}">
       <div class="t">${TYPE_ICON[q.type]} ${q.title}</div>

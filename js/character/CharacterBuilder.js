@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getToonGradient } from '../engine/Renderer.js';
+import { patchRimMaterial, patchStructureMaterial } from '../engine/Textures.js';
 import { ELEMENTS } from '../skills/Elements.js';
 import { RACES } from './CharacterData.js';
 import { clamp, damp, lerp, mulberry32, hashString, TAU } from '../core/utils.js';
@@ -11,7 +12,8 @@ import { clamp, damp, lerp, mulberry32, hashString, TAU } from '../core/utils.js
 export const SHARED = {};
 function shared() {
   if (SHARED.toon) return SHARED;
-  SHARED.toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: getToonGradient() });
+  SHARED.toon = patchRimMaterial(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: getToonGradient() }));
+  SHARED.struct = patchStructureMaterial(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: getToonGradient() }));
   SHARED.glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   SHARED.outline = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { thickness: { value: 0.016 }, color: { value: new THREE.Color(0x120a1a) } }]),
@@ -962,8 +964,14 @@ function animateRig(rig, dt, s) {
 }
 
 // Re-usable authoring kit (buildings, monsters) built on the same bake pipeline.
+// Swap baked character-style material for the textured building material (stone / wood / shingles).
+function texturize(root) {
+  const S = shared();
+  root.traverse((o) => { if (o.isMesh && o.material === S.toon) { o.material = S.struct; o.receiveShadow = true; } });
+  return root;
+}
 export const MeshKit = {
-  part, spike, bake, UNIT,
+  part, spike, bake, UNIT, texturize,
   root() { const g = new THREE.Group(); g.userData.joint = true; return g; },
   joint(parent, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); g.userData.joint = true; parent.add(g); return g; },
 };

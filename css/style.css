@@ -91,8 +91,10 @@ input[type=color] { width: 38px; height: 30px; border: 1px solid var(--line-stro
 .hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 .hud * { pointer-events: none; }
 .hud .interactive, .hud .interactive * { pointer-events: auto; }
-.stat-block { position: absolute; left: max(14px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); width: min(300px, 46vw); }
-.name-line { display: flex; align-items: baseline; gap: 8px; font-weight: 700; text-shadow: 0 2px 6px #000; margin-bottom: 5px; }
+.stat-block { position: absolute; left: max(14px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); width: min(300px, 46vw);
+  padding: 8px 10px 7px; border-radius: 12px; background: linear-gradient(160deg, rgba(14,10,40,.72), rgba(14,10,40,.48)); border: 1px solid rgba(190,170,255,.22);
+  box-shadow: 0 4px 18px rgba(0,0,0,.35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.name-line { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; text-shadow: 0 2px 6px #000; margin-bottom: 5px; }
 .name-line .lvl { color: var(--gold); font-size: 13px; }
 .name-line .cls { color: var(--muted); font-size: 12px; font-weight: 500; }
 .bar { position: relative; height: 13px; border-radius: 7px; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.18); overflow: hidden; margin-bottom: 4px; }
@@ -236,12 +238,20 @@ input[type=color] { width: 38px; height: 30px; border: 1px solid var(--line-stro
 .tbtn canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .7; }
 .tbtn span { position: relative; z-index: 2; }
 .tbtn .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.65); z-index: 1; }
-.tbtn.attack { font-size: calc(14px * var(--k, 1)); background: rgba(255,90,140,.3); border-color: #ffb3d1; }
+.tbtn.attack { font-size: calc(15px * var(--k, 1)); background: radial-gradient(circle at 40% 35%, rgba(255,140,180,.55), rgba(200,40,100,.35)); border: 3px solid #ffb3d1; box-shadow: 0 0 16px rgba(255,120,170,.35); }
+.tbtn.small { font-size: calc(10px * var(--k, 1)); }
+.tbtn.mini { font-size: calc(10px * var(--k, 1)); background: rgba(20,14,50,.45); }
+.tbtn.skill { border-color: rgba(160,220,255,.6); }
+.tbtn.ctx { border-color: #ffd36a; background: rgba(255,200,90,.28); box-shadow: 0 0 14px rgba(255,211,106,.55); animation: ctxPulse 1.2s ease-in-out infinite; }
+@keyframes ctxPulse { 50% { box-shadow: 0 0 22px rgba(255,211,106,.9); } }
 .tbtn.ultb { border-color: #ffd36a; background: rgba(255,200,90,.3); }
 .tbtn.ultb.ready { box-shadow: 0 0 22px rgba(255,210,100,.9); }
 body.touch-mode .hotbar, body.touch-mode .controls-help { display: none; }
-body.touch-mode .minimap { width: 110px; height: 110px; }
-body.touch-mode .stat-block { width: min(240px, 42vw); }
+body.touch-mode .minimap { width: clamp(72px, 24vh, 118px) !important; height: clamp(72px, 24vh, 118px) !important; }
+body.touch-mode .stat-block { width: min(230px, 36vw); }
+body.touch-mode .interact-hint { bottom: 8px; font-size: 12px; padding: 4px 10px; }
+body.touch-mode .skill-name-pop { bottom: auto; top: 14%; font-size: 18px; }
+body.touch-mode .quest-tracker { width: min(200px, 30vw); font-size: 11px; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 860px) {
@@ -255,7 +265,7 @@ body.touch-mode .stat-block { width: min(240px, 42vw); }
   .slot { width: 48px; height: 48px; }
 }
 @media (max-height: 500px) {
-  .minimap { width: 96px !important; height: 96px !important; }
+  body:not(.touch-mode) .minimap { width: 96px !important; height: 96px !important; }
 }
 
 @media (max-width: 860px) and (orientation: portrait) {
@@ -353,7 +363,6 @@ body.touch-mode .hud-buttons .opt-hide { display: none; }
 
 /* Very short landscape screens (phone inside a browser): compact HUD so the view stays clear */
 @media (max-height: 380px) {
-  .minimap { width: 74px !important; height: 74px !important; }
   .top-right { gap: 4px; top: max(6px, env(safe-area-inset-top)); }
   .hud-buttons { gap: 4px; }
   .hud-buttons .btn { padding: 3px 6px; font-size: 11px; }
@@ -364,5 +373,5 @@ body.touch-mode .hud-buttons .opt-hide { display: none; }
   .bar > span { font-size: 8px; line-height: 8px; }
   .bar.xp { height: 3px; }
   .gold-line { font-size: 10px; gap: 8px; margin-top: 1px; }
-  .quest-tracker { top: 92px; width: 150px; font-size: 9px; }
+  .quest-tracker { top: 104px; width: 150px; font-size: 9px; }
 }

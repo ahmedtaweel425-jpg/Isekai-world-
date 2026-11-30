@@ -1,3 +1,4 @@
+import { kingdomUnlocked, KINGDOM_REQ } from '../core/Progression.js';
 import { Window } from './Window.js';
 import { BUILD_TYPES, EDICTS, MINISTER_ROLES, DIPLO_STATUS, PLOTS } from '../kingdom/Kingdom.js';
 import { SQUAD_TYPES, SQUAD_MODES } from '../kingdom/Military.js';
@@ -14,6 +15,10 @@ export class KingdomUI extends Window {
     const K = this.K, d = K.d, g = this.game;
     if (!K.founded) {
       this.extra.innerHTML = '';
+      if (!kingdomUnlocked(g)) {
+        B.innerHTML = `<div class="card"><div class="t">🔒 Kingdom locked</div><div class="s">Kingdom management unlocks later in your journey. Reach <b>Lv ${KINGDOM_REQ.level}</b> and <b>Guild D-Rank</b>, then raise the Sovereign Banner at the Frontier.</div></div>`;
+        return;
+      }
       B.innerHTML = `<div class="card"><div class="t">👑 You have no kingdom yet</div><div class="s">Travel to the <b>Sovereign Frontier</b> (south-west, marked on the World Map) and raise the Sovereign Banner to found your own kingdom (1000 gold).</div>
         <div class="s">Meanwhile, Blood Moon sieges will target Aurelia — help defend it!</div><button class="btn primary" data-map>🗺 Open World Map</button></div>`;
       this.on('[data-map]', 'click', () => g.ui.openMap());

@@ -1,3 +1,4 @@
+import { slotCount } from '../core/Progression.js';
 import * as THREE from 'three';
 import { el, formatNum, hexToCss } from '../core/utils.js';
 import { bus } from '../core/EventBus.js';
@@ -127,11 +128,14 @@ export class HUD {
   }
   refreshSlots() {
     const pr = this.game.player.progress;
+    const n = slotCount(this.game.state);
     this.slots.forEach((s, i) => {
+      s.root.style.display = i < n ? '' : 'none';
       const id = pr.active[i] || null;
       if (s.id !== id) { s.id = id; drawSkillIcon(s.cv, id ? SKILL_MAP.get(id) : null, 64); s.root.title = id ? SKILL_MAP.get(id)?.name : 'Empty'; }
     });
     const uid = pr.ultimate;
+    this.ultSlot.root.style.display = uid ? '' : 'none';
     if (this.ultSlot.id !== uid) { this.ultSlot.id = uid; drawSkillIcon(this.ultSlot.cv, SKILL_MAP.get(uid), 64); this.ultSlot.root.title = SKILL_MAP.get(uid)?.name || ''; }
   }
   drawMinimap() {
@@ -157,6 +161,12 @@ export class HUD {
     for (const L of LAIRS) { const [x, y] = P(L.x, L.z); c.fillStyle = '#ff2050'; c.font = 'bold 22px sans-serif'; c.fillText('☠', x, y + 8); }
     for (const C of CIRCLES) { const [x, y] = P(C.x, C.z); c.fillStyle = g.travel.isDiscovered(C.id) ? '#80e0ff' : '#777'; c.font = 'bold 24px sans-serif'; c.fillText('✦', x, y + 8); }
     for (const D of DUNGEONS) { const [x, y] = P(D.x, D.z); c.font = '20px sans-serif'; c.fillText('⛩', x, y + 8); }
+    const gc = g.world.guildClerk;
+    if (gc && !g.guild.registered) {
+      let [x, y] = P(gc.pos.x, gc.pos.z); x = Math.max(14, Math.min(W - 14, x)); y = Math.max(14, Math.min(W - 14, y));
+      c.fillStyle = 'rgba(255,211,106,.35)'; c.beginPath(); c.arc(x, y, 22 + Math.sin(performance.now() / 200) * 4, 0, Math.PI * 2); c.fill();
+      c.font = 'bold 30px sans-serif'; c.fillText('📜', x, y + 10);
+    }
     for (const m of g.bosses.minis) { if (g.bosses.d.slain[m.id] && !m.ent) continue; const [x, y] = P(m.ent?.alive ? m.ent.pos.x : m.x, m.ent?.alive ? m.ent.pos.z : m.z); c.fillStyle = '#ffb040'; c.font = 'bold 22px sans-serif'; c.fillText('⭐', x, y + 8); }
     for (const q of g.guild.d.active) { const t = g.guild.questTarget(q); if (t) { let [x, y] = P(t.x, t.z); x = Math.max(10, Math.min(W - 10, x)); y = Math.max(10, Math.min(W - 10, y)); c.fillStyle = '#ffd36a'; c.font = 'bold 26px sans-serif'; c.fillText('★', x, y + 9); } }
     for (const e of g.world.entities) {
@@ -190,7 +200,8 @@ export class HUD {
     E.shieldBar.classList.toggle('hidden', !(pl.shield > 0));
     if (pl.shield > 0) { E.shield.style.width = pct(pl.shield, pl.maxHp * 0.4); E.shieldT.textContent = 'Shield ' + Math.ceil(pl.shield); }
     E.gold.textContent = `💰 ${formatNum(pr.gold)}`;
-    E.kingdom.textContent = `🏰 Pop ${g.kingdom.population} · +${g.kingdom.income}/min`;
+    E.kingdom.textContent = g.kingdom.founded ? `🏰 Pop ${g.kingdom.population} · +${g.kingdom.income}/min` : '';
+    this.q('[data-a="kingdom"]').style.display = g.kingdom.founded ? '' : 'none';
     const sts = [...pl.status.keys()];
     const key = sts.join(',');
     if (key !== this._stKey) { this._stKey = key; E.statusIcons.innerHTML = sts.map((s) => `<b style="color:${STATUS[s]?.color || '#fff'}">${STATUS[s]?.name || s}</b>`).join(''); }
@@ -238,12 +249,13 @@ export class HUD {
     const down = [...g.party.ents.values()].find((c) => c.isDown && c.pos.distanceToSquared(pl.pos) < 16);
     const hint = down ? `[E] Revive ${down.C.name}` : it ? `[E] ${it.label}` : tame ? `[F] Tame ${tame.name} 💖` : '';
     E.hint.classList.toggle('hidden', !hint);
-    if (hint) E.hint.textContent = hint;
+    if (hint) E.hint.textContent = g.touchActive ? hint.replace(/^\[.\] /, '👆 ') : hint;
     this.touchHint = !!hint;
     // quest tracker
     const qs = g.guild.d.active;
     const qkey = qs.map((q) => q.id + q.progress).join('|') + g.guild.d.rank;
-    if (qkey !== this._qkey) { this._qkey = qkey; E.tracker.innerHTML = `<div style="font-weight:800;color:${RANK_COLORS[g.guild.rank]}">Guild ${RANKS[g.guild.rank]}-Rank</div>` + qs.map((q) => `<div class="q"><b>${q.title}</b><br>${q.type === 'escort' ? (q.progress ? 'Arrived!' : 'Protect the caravan') : `${q.progress}/${q.n}`}</div>`).join(''); }
+    const gReg = g.guild.registered;
+    if (qkey + gReg !== this._qkey) { this._qkey = qkey + gReg; E.tracker.innerHTML = !gReg ? '<div class="q"><b>📌 Story</b><br>Register at the Adventurer\'s Guild (📜 on the minimap)</div>' : `<div style="font-weight:800;color:${RANK_COLORS[g.guild.rank]}">Guild ${RANKS[g.guild.rank]}-Rank</div>` + qs.map((q) => `<div class="q"><b>${q.title}</b><br>${q.type === 'escort' ? (q.progress ? 'Arrived!' : 'Protect the caravan') : `${q.progress}/${q.n}`}</div>`).join(''); }
     // siege banner
     const sg = g.siege.status();
     const ts = g.tournament?.status();
