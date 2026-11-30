@@ -2,6 +2,7 @@ import { getMaterialFamily } from '../engine/Textures.js';
 import * as THREE from 'three';
 import { fbm, ridged, valueNoise, smoothstep, lerp, clamp } from '../core/utils.js';
 import { REGIONS, VILLAGES, ROADS, regionWeight, regionAt } from './Regions.js';
+import { coreShape, PLANET_HALF } from './Geography.js';
 
 export const WORLD_SIZE = 1800;
 export const HALF = WORLD_SIZE / 2;
@@ -57,9 +58,7 @@ export function rawHeight(x, z) {
     if (d < 55) h = lerp(h, Math.max(4, h * 0.3 + 3), 1 - smoothstep(28, 55, d));
   }
   h += (valueNoise(x * 0.05, z * 0.05, 9) - 0.5) * 1.0;
-  const e = Math.max(Math.abs(x), Math.abs(z)) / HALF;
-  h += smoothstep(0.86, 1.0, e) * 110;
-  return h;
+  return coreShape(x, z, h);   // sea straits, river valley and ocean coast (Geography.js)
 }
 export function roadDist(x, z) {
   let best = Infinity;
@@ -149,7 +148,7 @@ export class Terrain {
       if (S < 1) { regionColor('wilds', h, slope, nn, x, z, _t); const w = 1 - S; _c.r += _t.r * w; _c.g += _t.g * w; _c.b += _t.b * w; S = 1; }
       _c.multiplyScalar(1 / S);
       const rd = roadDist(x, z);
-      if (rd < 5 && h > 1) _c.lerp(PAL.road, 0.75 * (1 - rd / 5));
+      if (rd < 9 && h > 1) _c.lerp(PAL.road, Math.min(0.92, 1.4 * (1 - rd / 9)));   // wide cobblestone trade roads
       col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b;
     }
     const idx = new Uint32Array(segments * segments * 6);
@@ -167,7 +166,7 @@ export class Terrain {
     this.mesh.receiveShadow = true;
     scene.add(this.mesh);
 
-    const wg = new THREE.PlaneGeometry(WORLD_SIZE * 1.4, WORLD_SIZE * 1.4, 1, 1); wg.rotateX(-Math.PI / 2);
+    const wg = new THREE.PlaneGeometry(PLANET_HALF * 2.6, PLANET_HALF * 2.6, 1, 1); wg.rotateX(-Math.PI / 2);
     this.water = new THREE.Mesh(wg, new THREE.MeshPhongMaterial({ color: 0x2a86d8, specular: 0xffffff, shininess: 90, transparent: true, opacity: 0.78, emissive: 0x0a2a5a }));
     this.water.receiveShadow = true;
     scene.add(this.water);

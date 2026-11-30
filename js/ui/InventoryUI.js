@@ -125,7 +125,7 @@ export class InventoryUI extends Window {
     const S = SHOPS[key] || SHOPS.village;
     const g = this.game, K = g.kingdom;
     const kb = K.bonuses().merchant || 0;
-    const rank = g.guild.rank * 0.02;
+    const rank = g.guild.rank * 0.02 + (g.expansion?.residents?.discount() || 0);   // + resident quest discounts
     const treaty = REGIONS[key] && (K.d.status[key] === 'treaty' || K.d.status[key] === 'alliance') ? 0.1 : 0;
     return { buy: S.markup * (1 - kb - rank - treaty), sell: 0.4 * (1 + kb + treaty) };
   }

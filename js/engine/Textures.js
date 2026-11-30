@@ -86,21 +86,73 @@ function buildDetail(res) {
   t.needsUpdate = true;
   return t;
 }
+// Terrain set: R = cobblestone road · G = mountain rock strata · B = sand ripples · A = volcanic basalt cracks
+function cobble() {
+  const r = rng(51);
+  return channel((g) => {
+    const k = K(), cells = 9;
+    g.fillStyle = '#3a3a3a'; g.fillRect(0, 0, N, N);            // dark mortar between the stones
+    for (let y = 0; y < cells; y++) for (let x = 0; x < cells + 1; x++) {
+      const cx = (x + (y % 2) * 0.5 + (r() - 0.5) * 0.3) * N / cells, cy = (y + 0.5 + (r() - 0.5) * 0.3) * N / cells, v = 150 + Math.floor(r() * 90), rad = N / cells * (0.38 + r() * 0.08);
+      for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.ellipse(cx + ox, cy + oy, rad, rad * 0.85, r() * 3, 0, 7); g.fill(); }
+    }
+    speckle(g, r, 900, 0.15); void k;
+  });
+}
+function strata() {
+  const r = rng(61);
+  return channel((g) => {
+    let y = 0;
+    while (y < N) { const h = (4 + r() * 18) * K(), v = 110 + Math.floor(r() * 120); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(0, y, N, h); g.fillStyle = 'rgba(40,40,40,.6)'; g.fillRect(0, y + h - K(), N, K() * 1.5); y += h; }
+    for (let i = 0; i < 60; i++) { const x = r() * N, yy = r() * N; g.strokeStyle = 'rgba(30,30,30,.45)'; g.lineWidth = K(); g.beginPath(); g.moveTo(x, yy); g.lineTo(x + (r() - 0.5) * 20 * K(), yy + 30 * K() * r()); g.stroke(); }
+    speckle(g, r, 1200, 0.2);
+  });
+}
+function ripples() {
+  const r = rng(71);
+  return channel((g) => {
+    for (let y = 0; y < N; y += 2) { const v = 170 + Math.sin(y / N * Math.PI * 2 * 14) * 45; g.fillStyle = `rgb(${v | 0},${v | 0},${v | 0})`; g.fillRect(0, y, N, 2); }
+    speckle(g, r, 2600, 0.25, 1.5);
+  });
+}
+function basalt() {
+  const r = rng(81);
+  return channel((g) => {
+    g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, N, N);
+    const pts = Array.from({ length: 26 }, () => [r() * N, r() * N]);
+    g.strokeStyle = 'rgba(25,25,25,.9)'; g.lineWidth = 2.5 * K();
+    for (const [x, y] of pts) { let a = r() * 6.28; for (let s = 0; s < 6; s++) { g.beginPath(); g.moveTo(x, y); const L = (20 + r() * 40) * K(); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); a += 1.05 + (r() - 0.5) * 0.4; } }
+    speckle(g, r, 1500, 0.25);
+  });
+}
+let terrainTex = null;
+function buildTerrainDetail(res) {
+  const n0 = N; N = res;
+  const R = cobble(), G = strata(), B = ripples(), A = basalt();
+  const data = new Uint8Array(N * N * 4);
+  for (let i = 0; i < N * N; i++) { data[i * 4] = R[i * 4]; data[i * 4 + 1] = G[i * 4]; data[i * 4 + 2] = B[i * 4]; data[i * 4 + 3] = A[i * 4]; }
+  const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  N = n0;
+  return t;
+}
 export function getDetailTexture() { if (!detailTex) { detailTex = buildDetail(N); U.detailMap.value = detailTex; } return detailTex; }
 // Graphics tiers change the texture resolution (128 → 1024 px tiles).
 export function setDetailResolution(res) {
   if (detailTex && N === res) return;
-  const old = detailTex;
+  const old = detailTex, oldT = terrainTex;
   detailTex = buildDetail(res);
   U.detailMap.value = detailTex;
-  old?.dispose();
+  terrainTex = buildTerrainDetail(res); U.terrainMap.value = terrainTex;
+  old?.dispose(); oldT?.dispose();
 }
+function ensureTerrainTex() { if (!terrainTex) { terrainTex = buildTerrainDetail(N); U.terrainMap.value = terrainTex; } }
 
 // ------------------------------------------------------------------------------------------------
 // Shared uniforms — the art style and graphics tier write these, every patched material reads them.
 // ------------------------------------------------------------------------------------------------
 export const U = {
-  detailMap: { value: null },
+  detailMap: { value: null }, terrainMap: { value: null },
   uSat: { value: 1 }, uContrast: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) },
   uRim: { value: new THREE.Color(0xbfd8ff).multiplyScalar(0.55) },
   uDetail: { value: 0.85 }, uBrush: { value: 0 }, uBump: { value: 0 }, uGlow: { value: 0 },
@@ -110,6 +162,8 @@ export const U = {
 const VERT_DECL = 'varying vec3 vWPos;\nvarying vec3 vWNrm;\n';
 const VERT_BODY = '#include <project_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\n  vWNrm = normalize(mat3(modelMatrix) * objectNormal);';
 const FRAG_COMMON = `uniform sampler2D detailMap;
+uniform sampler2D terrainMap;
+uniform float uTime;
 uniform float uSat, uContrast, uDetail, uBrush, uBump, uGlow;
 uniform vec3 uTint, uRim;
 varying vec3 vWPos;
@@ -117,6 +171,10 @@ varying vec3 vWNrm;
 vec4 triDetail(float s) {
   vec3 w = pow(abs(normalize(vWNrm)), vec3(4.0)); w /= (w.x + w.y + w.z);
   return texture2D(detailMap, vWPos.zy * s) * w.x + texture2D(detailMap, vWPos.xz * s) * w.y + texture2D(detailMap, vec2(vWPos.x, vWPos.y) * s) * w.z;
+}
+vec4 triT(float s) {
+  vec3 w = pow(abs(normalize(vWNrm)), vec3(4.0)); w /= (w.x + w.y + w.z);
+  return texture2D(terrainMap, vWPos.zy * s) * w.x + texture2D(terrainMap, vWPos.xz * s) * w.y + texture2D(terrainMap, vec2(vWPos.x, vWPos.y) * s) * w.z;
 }
 vec3 gBumpN(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDir) {
   vec3 vSigmaX = normalize(dFdx(surf_pos)), vSigmaY = normalize(dFdy(surf_pos));
@@ -176,7 +234,7 @@ export function patchStructureMaterial(mat) {
 // Terrain: two scales of soft noise break up the flat green.
 export function patchTerrainMaterial(mat) {
   mat.onBeforeCompile = (sh) => {
-    getDetailTexture(); addUniforms(sh);
+    getDetailTexture(); ensureTerrainTex(); addUniforms(sh);
     sh.vertexShader = VERT_DECL + sh.vertexShader.replace('#include <project_vertex>', VERT_BODY);
     sh.fragmentShader = FRAG_COMMON + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   float gDetail = 1.0, gSat = 0.15;
@@ -186,10 +244,25 @@ export function patchTerrainMaterial(mat) {
     float na = (a - 0.78) * 2.4, nb = (b - 0.78) * 2.4;
     gDetail = a;
     diffuseColor.rgb *= clamp(1.0 + na * 0.32 + nb * 0.22, 0.6, 1.3);
+    // material patterns picked from the ground colour: cobblestone roads, rock strata, sand ripples, basalt
+    vec3 c = pow(max(vColor, vec3(0.0)), vec3(0.4545));
+    float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / (mx + 1e-3);
+    float warm = step(c.b + 0.05, c.g) * step(c.g, c.r + 0.01);
+    float road = warm * smoothstep(0.24, 0.3, sat) * (1.0 - smoothstep(0.5, 0.56, sat)) * smoothstep(0.52, 0.6, mx) * (1.0 - smoothstep(0.8, 0.86, mx));
+    float sand = warm * smoothstep(0.82, 0.86, mx) * (1.0 - smoothstep(0.45, 0.55, sat));
+    float rock = smoothstep(0.3, 0.55, slope) * (1.0 - road);
+    float bas = (1.0 - smoothstep(0.24, 0.34, mx)) * (1.0 - rock);
+    vec4 t2 = triT(0.14);
+    float tex = mix(1.0, 0.45 + t2.r * 0.75, road);
+    tex *= mix(1.0, 0.5 + t2.g * 0.7, rock);
+    tex *= mix(1.0, 0.75 + t2.b * 0.35, sand);
+    tex *= mix(1.0, 0.45 + t2.a * 0.75, bas);
+    diffuseColor.rgb *= tex;
+    gDetail = mix(gDetail, t2.r, road); gDetail = mix(gDetail, t2.g, rock); gDetail = mix(gDetail, t2.a, bas);
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.92, 0.86, 0.8), smoothstep(0.25, 0.55, slope));
   }${PAINT}`).replace('#include <normal_fragment_begin>', BUMP).replace('#include <emissivemap_fragment>', GLOW.replace('gSat', 'gSat * 0.3')).replace('#include <opaque_fragment>', GRADE);
   };
-  mat.customProgramCacheKey = () => 'terrainDetail' + mat.type;
+  mat.customProgramCacheKey = () => 'terrainDetail2' + mat.type;
   mat.userData.patched = true;
   return mat;
 }
@@ -198,14 +271,23 @@ export function patchTerrainMaterial(mat) {
 export function patchRimMaterial(mat) {
   mat.onBeforeCompile = (sh) => {
     getDetailTexture(); addUniforms(sh);
-    sh.fragmentShader = 'uniform vec3 uRim, uTint;\nuniform float uSat, uContrast;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
+    sh.fragmentShader = 'uniform vec3 uRim, uTint;\nuniform float uSat, uContrast;\n' + sh.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+  {
+    // armour plates, blades and gold trim gleam: steel-grey and gold vertex colours become metallic
+    vec3 c0 = pow(max(vColor, vec3(0.0)), vec3(0.4545));
+    float mx = max(c0.r, max(c0.g, c0.b)), mn = min(c0.r, min(c0.g, c0.b)), sat = (mx - mn) / (mx + 1e-3);
+    float steel = (1.0 - smoothstep(0.08, 0.2, sat)) * smoothstep(0.38, 0.6, mx) * (1.0 - smoothstep(0.86, 0.95, mx));
+    float gold = smoothstep(0.42, 0.6, sat) * step(c0.b * 1.5, c0.g) * step(c0.g, c0.r) * smoothstep(0.6, 0.8, mx);
+    float mtl = max(steel * 0.85, gold * 0.9);
+    metalnessFactor = mix(metalnessFactor, 1.0, mtl); roughnessFactor = mix(roughnessFactor, 0.22, mtl);
+  }`).replace('#include <opaque_fragment>', `#include <opaque_fragment>
   {
     float ndv = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
     gl_FragColor.rgb += uRim * smoothstep(0.62, 0.92, 1.0 - ndv);
   }
   ${GRADE.replace('#include <opaque_fragment>', '')}`);
   };
-  mat.customProgramCacheKey = () => 'rimChar' + mat.type;
+  mat.customProgramCacheKey = () => 'rimChar2' + mat.type;
   mat.userData.patched = true;
   return mat;
 }
@@ -228,6 +310,24 @@ export function patchGradeMaterial(mat, sway = false) {
   mat.customProgramCacheKey = () => 'grade' + (sway ? 'Sway' : '') + mat.type;
   mat.userData.patched = true;
   mat.needsUpdate = true;
+  return mat;
+}
+
+// Water: animated ripple normals (two wave trains + noise) so lakes, rivers and oceans shimmer.
+export function patchWaterMaterial(mat) {
+  mat.onBeforeCompile = (sh) => {
+    getDetailTexture(); addUniforms(sh);
+    sh.vertexShader = VERT_DECL + sh.vertexShader.replace('#include <project_vertex>', VERT_BODY);
+    sh.fragmentShader = FRAG_COMMON + sh.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+  {
+    vec2 p = vWPos.xz; float t = uTime;
+    float nx = sin(p.x * 0.32 + t * 1.3) * 0.10 + sin((p.x + p.y) * 0.71 - t * 1.9) * 0.05 + (texture2D(detailMap, p * 0.021 + vec2(t * 0.013, t * 0.007)).a - 0.78) * 0.5;
+    float nz = cos(p.y * 0.29 + t * 1.1) * 0.10 + cos((p.x - p.y) * 0.63 + t * 1.6) * 0.05 + (texture2D(detailMap, p * 0.017 - vec2(t * 0.011, 0.0)).a - 0.78) * 0.5;
+    normal = normalize((viewMatrix * vec4(normalize(vec3(nx, 1.0, nz)), 0.0)).xyz);
+  }`).replace('#include <opaque_fragment>', GRADE);
+  };
+  mat.customProgramCacheKey = () => 'waterRipple';
+  mat.userData.patched = true; mat.needsUpdate = true;
   return mat;
 }
 

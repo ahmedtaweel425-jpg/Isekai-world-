@@ -5,6 +5,9 @@ import { NPC } from '../world/Allies.js';
 import { ENEMY_TYPES } from '../world/Enemy.js';
 import { Realms } from './Realms.js';
 import { RaceSystem } from '../character/RaceSystem.js';
+import { Planet } from '../world/Planet.js';
+import { Voyage } from '../world/Voyage.js';
+import { Residents } from '../world/Residents.js';
 
 // ================================================================================================
 // Expansion Update 1 hub. Everything here hooks into the existing engine from the outside
@@ -51,6 +54,9 @@ export class Expansion {
     this.craterGroup = new THREE.Group(); game.renderer.scene.add(this.craterGroup);
     this.races = new RaceSystem(game);
     this.realms = new Realms(game, this);
+    this.planet = game.planet = new Planet(game);      // streamed outer continents & oceans
+    this.voyage = new Voyage(game, this);              // ships, airships, warp network
+    this.residents = new Residents(game, this);        // named buildings, residents, bespoke quests
     this.install();
   }
 
@@ -180,6 +186,9 @@ export class Expansion {
     const pl = g.player;
     this.races.update(dt);
     this.realms.update(dt);
+    this.planet.update(dt);
+    this.voyage.update(dt);
+    this.residents.update(dt);
     if (this.buff > 0) this.buff -= dt;
     // chrono snapshots: only in calm moments, never while a boss is near
     this.snapT -= dt;
@@ -196,7 +205,7 @@ export class Expansion {
     for (const ev of this.events) { ev.t -= dt; if (ev.update) ev.update(dt); if (ev.t <= 0) ev.end?.(); }
     this.events = this.events.filter((e) => e.t > 0);
     this.eventT -= dt;
-    if (this.eventT <= 0) { this.eventT = 30; if (!g.dungeon.active && !g.tournament?.active && !g.arena?.active && pl.alive && !this.realms.inRealm()) this.randomEvent(); }
+    if (this.eventT <= 0) { this.eventT = 30; if (!g.dungeon.active && !g.tournament?.active && !g.arena?.active && pl.alive && !this.realms.inRealm() && !this.voyage.active() && g.planet.biomeAt(pl.pos.x, pl.pos.z) !== 'ocean') this.randomEvent(); }
   }
   setWeather(k) {
     this.d.weather = k; this.d.weatherT = rand(150, 300);

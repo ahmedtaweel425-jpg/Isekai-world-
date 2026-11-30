@@ -142,10 +142,11 @@ export class HUD {
     const g = this.game, c = this.mmCtx, W = this.mm.width;
     const pl = g.player;
     const range = g.dungeon.active ? 70 : 160;
-    const map = g.terrain.colorCanvas;
+    const M = g.planet ? g.planet.mapInfo(pl.pos.x, pl.pos.z, range) : { canvas: g.terrain.colorCanvas, size: WORLD_SIZE, half: HALF };
+    const map = M.canvas;
     const n = map.width;
-    const toMap = (w) => (w + HALF) / WORLD_SIZE * n;
-    const sx = toMap(pl.pos.x - range), sz = toMap(pl.pos.z - range), sw = (range * 2) / WORLD_SIZE * n;
+    const toMap = (w) => (w + M.half) / M.size * n;
+    const sx = toMap(pl.pos.x - range), sz = toMap(pl.pos.z - range), sw = (range * 2) / M.size * n;
     c.save();
     c.clearRect(0, 0, W, W);
     c.translate(W / 2, W / 2);
@@ -161,6 +162,7 @@ export class HUD {
     for (const L of LAIRS) { const [x, y] = P(L.x, L.z); c.fillStyle = '#ff2050'; c.font = 'bold 22px sans-serif'; c.fillText('☠', x, y + 8); }
     for (const C of CIRCLES) { const [x, y] = P(C.x, C.z); c.fillStyle = g.travel.isDiscovered(C.id) ? '#80e0ff' : '#777'; c.font = 'bold 24px sans-serif'; c.fillText('✦', x, y + 8); }
     for (const D of DUNGEONS) { const [x, y] = P(D.x, D.z); c.font = '20px sans-serif'; c.fillText('⛩', x, y + 8); }
+    for (const t of g.expansion?.residents?.targets() || []) { let [x, y] = P(t.x, t.z); x = Math.max(10, Math.min(W - 10, x)); y = Math.max(10, Math.min(W - 10, y)); c.fillStyle = '#7affc8'; c.font = 'bold 26px sans-serif'; c.fillText('★', x, y + 9); }
     const gc = g.world.guildClerk;
     if (gc && !g.guild.registered) {
       let [x, y] = P(gc.pos.x, gc.pos.z); x = Math.max(14, Math.min(W - 14, x)); y = Math.max(14, Math.min(W - 14, y));

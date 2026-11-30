@@ -121,7 +121,15 @@ export function buildBuilding(type, seed = 1) {
       part(g, UNIT.box, WOOD, 0, 0.6, 0, 3.6, 1.2, 2.2);
       for (const x of [-1.7, 1.7]) for (const z of [-1, 1]) part(g, UNIT.box, DARKWOOD, x, 1.6, z, 0.15, 3.2, 0.15);
       for (let i = 0; i < 5; i++) part(g, UNIT.box, i % 2 ? 0xffffff : roofC, -1.6 + i * 0.8, 3.25, 0, 0.8, 0.12, 2.8, { rx: 0.15 });
-      for (let i = 0; i < 6; i++) part(g, UNIT.sphere, [0xff5050, 0xffd040, 0x60e060, 0xff9030][i % 4], -1.3 + i * 0.5, 1.35, 0.4, 0.2, 0.2, 0.2);
+      // wares: open crates of produce, a barrel and grain sacks (no plain spheres)
+      for (let i = 0; i < 3; i++) {
+        const x = -1.1 + i * 1.1, c = [0xd84030, 0xe8c040, 0x60a040, 0xe88030, 0x8a50c0][Math.floor(rng() * 5)];
+        part(g, UNIT.box, WOOD, x, 1.42, 0.35, 0.9, 0.36, 0.7); part(g, UNIT.box, DARKWOOD, x, 1.42, 0.35, 0.94, 0.08, 0.74);
+        for (let k = 0; k < 4; k++) part(g, UNIT.oct, c, x - 0.22 + (k % 2) * 0.44, 1.66, 0.2 + Math.floor(k / 2) * 0.3, 0.17, 0.14, 0.17);
+      }
+      part(g, UNIT.cyl, WOOD, 2.3, 0.6, 0.9, 0.42, 1.2, 0.42); for (const y of [0.25, 0.95]) part(g, UNIT.cyl, 0x3a3a40, 2.3, y, 0.9, 0.44, 0.08, 0.44);
+      for (const x of [-2.2, -2.5]) part(g, UNIT.cyl, 0xd8c8a0, x, 0.45, 1.3 - (x + 2.2) * 2, 0.34, 0.9, 0.28);
+      part(g, UNIT.box, 0xe8dcc0, 0, 2.6, 1.15, 1.6, 0.5, 0.06); part(g, UNIT.box, roofC, 0, 2.6, 1.17, 1.4, 0.32, 0.04);
       break;
     }
     case 'fountain': {
