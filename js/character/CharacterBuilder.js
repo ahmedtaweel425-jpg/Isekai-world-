@@ -803,6 +803,8 @@ const P = blankPose();
 function setP(k, x, y, z) { P[k][0] = x; P[k][1] = y; P[k][2] = z; }
 function addP(k, x, y, z) { P[k][0] += x; P[k][1] += y; P[k][2] += z; }
 const ease = (t) => t * t * (3 - 2 * t);
+// Expansion 5 hook: extra action poses (weapon combos, skill casts, class dashes) and class stances.
+export const ANIM_HOOK = { action: null, move: null, P, setP, addP };
 function seg(t, a, b) { return clamp((t - a) / (b - a), 0, 1); }
 
 /**
@@ -834,6 +836,7 @@ function animateRig(rig, dt, s) {
   setP('hips', 0, -sw * 0.08 * mv, 0);
   bodyY = Math.abs(sw) * 0.06 * mv + br * 0.2;
   if (heavy && mv < 0.6) { setP('shoulderR', -0.1, 0, -0.2); setP('elbowR', -0.9, 0, 0); }
+  if (ANIM_HOOK.move) bodyY += ANIM_HOOK.move(rig, s, mv, t, sw) || 0;
 
   if (!s.grounded && !s.flying) {
     setP('legL', -0.6, 0, 0.05); setP('kneeL', 1.1, 0, 0); setP('legR', 0.25, 0, -0.05); setP('kneeR', 0.5, 0, 0);
@@ -938,7 +941,7 @@ function animateRig(rig, dt, s) {
       setP('torso', -0.4 * a2, 0, 0); setP('head', -0.5 * a2, 0, 0); setP('shoulderL', -0.6 * a2, 0, 1.2 * a2); setP('shoulderR', -0.6 * a2, 0, -1.2 * a2);
       break;
     }
-    default: break;
+    default: if (s.action && ANIM_HOOK.action) bodyY += ANIM_HOOK.action(rig, s.action, k, t) || 0; break;
   }
 
   // apply with damping (snappy during actions)

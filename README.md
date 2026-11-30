@@ -11,6 +11,22 @@ python3 -m http.server 8000      # any static server works
 ```
 ES modules need to be served over HTTP; opening `index.html` directly with `file://` won't work. Three.js r160 is bundled in `vendor/` so the game runs offline; if that copy is missing, it loads from the jsDelivr CDN instead.
 
+## Expansion Update 5 — World Rules Overhaul & Anime Combat
+**World rules**
+- **Walled cities:** Aurelia, Sylvanor, Valkorath, Netheris and Frontier Isle Harbor are ringed by stone walls with towers and gatehouses. The walls are drawn with a few instanced meshes per city, so they stay cheap on Mobile Lite.
+- **Gate checkpoints:** gate guards ask for your Adventurer Guild Badge, Royal Academy crest or Kingdom Pass, and any of those opens the gates for good. Without papers you can buy a 25-gold Visitor Pass (a free one once, if you are broke), or leap the wall with 🧗. Guards may spot you, and then you pay a fine or get thrown out.
+- **Safe zones:** no monster can spawn in a city, village, harbour or the Academy campus, and monsters that wander in are pushed back out. Gate guards attack monsters near the walls.
+- **Habitats:** meadows near Aurelia have slimes, goblins and wolves; Sylvanor has forest beasts and a witchwood; Valkorath has golems and wyverns in the magma fields; Netheris has demons and the undead.
+- **Fog of war (Survival):** the World Map stays covered until you explore, and what you uncover is saved.
+- **22 dungeons:** 16 new ones, 3–4 per region, from Lv 2 to Lv 820, including the Dragon Archipelago and the Calamity continent. Every entrance has a stone archway, a glowing portal vortex and a floating sign with its level. Dungeons whose guardian is Lv 100+ follow the 50% gate.
+
+**Anime combat**
+- **Weapon combos (4 hits each):** blade (slash → rising cut → thrust → iaijutsu dash-slash with afterimages), spear (jab → triple-thrust flurry → 360° sweep → aerial slam), greatsword/hammer (wind-up → ground-shattering cleave → whirlwind → uppercut), daggers (reverse-grip flurry ×3 → shadow-step backstab), bow (shots → backflip shot → kneeling sniper shot), staff (bolt → levitating cast → staff-slam shockwave → domain snap).
+- **Slash trails:** a glowing ribbon in your element colour follows every swing.
+- **Class stances:** assassins and archers get a low ninja sprint and shadow-dash; mages, clerics and necromancers float and glide-dash; paladins hold a shield forward and shoulder-charge; swordsmen hold a ready blade.
+- **12 cast poses:** every skill gets a pose by its type (slash wave, beam, skyfall, domain, summon, blink, orbit, barrage, barrier, nova, chain, singularity). The spell is released on the hand's release frame with a camera punch.
+- **Hit reactions:** enemies flinch, get knocked back, squash and spark when hit, with a brief hit-stop on finishers.
+
 ## Expansion Update 4.5 — Level 1000, Boss Level Gate & the Royal Academy
 - **Level 1000 world cap:** a legend no one in history has reached. Every level-up raises HP, ATK, DEF, MP and Speed on a rising curve, and the level-up toast shows exactly what you gained.
 - **True apex levels:** the Demon King is **Lv 820** and the Dragon Lord **Lv 960**.

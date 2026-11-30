@@ -191,7 +191,7 @@ export class Visuals {
       const cap = q.npcMax || 0;
       if (cap && (this._npcT = (this._npcT || 0) - 1) <= 0) {
         this._npcT = 15;
-        const amb = (e) => e.team === 'neutral' || e.kind === 'rival';
+        const amb = (e) => e.team === 'neutral' || e.kind === 'rival' || e.kind === 'gateguard';
         const near = g.world.entities.filter((e) => amb(e) && e.rig?.root && e.pos.distanceToSquared(pl.pos) < cd * cd).sort((a, b) => a.pos.distanceToSquared(pl.pos) - b.pos.distanceToSquared(pl.pos));
         // townsfolk clear the streets while a boss fights nearby (frees the budget for the battle)
         const boss = g.world.entities.some((e) => e.isBoss && e.alive && e.team === 'enemy' && e.pos.distanceToSquared(pl.pos) < 6400);
@@ -200,7 +200,7 @@ export class Visuals {
       for (const e of g.world.entities) {
         if (e === pl || !e.rig?.root) continue;
         let v = !cd || e.pos.distanceToSquared(pl.pos) < cd * cd;
-        if (v && cap && (e.team === 'neutral' || e.kind === 'rival') && this._npcShow && !this._npcShow.has(e)) v = false;
+        if (v && cap && (e.team === 'neutral' || e.kind === 'rival' || e.kind === 'gateguard') && this._npcShow && !this._npcShow.has(e)) v = false;
         if (e.rig.root.visible !== v) e.rig.root.visible = v;
       }
     }

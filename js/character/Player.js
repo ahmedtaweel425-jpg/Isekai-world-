@@ -418,7 +418,7 @@ export class Player extends Entity {
         }
       }
       if (input.pressed('attack')) {
-        if (!this.action || (this.actionData && this.actionT > 0.55) || this.action === 'dash') this.startAttack();
+        if (!this.action || (this.actionData && this.actionT > 0.55) || this.action?.startsWith?.('dash')) this.startAttack();
         else this.bufferedAttack = true;
       }
       for (let i = 0; i < 6; i++) if (input.pressed('skill' + (i + 1))) this.castSlot(i);
