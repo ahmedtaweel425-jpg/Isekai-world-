@@ -565,6 +565,19 @@ export function buildWeapon(rig, parent, type, glowColor, scale = 1) {
       part(w, new THREE.TorusGeometry(0.15, 0.018, 6, 20, Math.PI * 1.5), gold, 0, 1.3, 0, 1, 1, 1, { rz: -Math.PI * 0.25 });
       part(w, UNIT.sphere, glowColor, 0, 1.3, 0, 0.085, 0.085, 0.085, { glow: true, boost: 1.6 });
       tipY = 1.3; break;
+    case 'bow': {   // recurve bow with a glowing mana-string (Archer / Magic Gunner)
+      const arc = new THREE.TorusGeometry(0.62, 0.025, 6, 24, Math.PI * 0.9);
+      part(w, arc, 0x5a3a22, 0.2, 0.35, 0, 1, 1, 1, { rz: Math.PI / 2 + Math.PI * 0.05 });
+      part(w, UNIT.cyl, gold, 0, 0.35, 0, 0.035, 0.18, 0.035);
+      part(w, UNIT.cyl, glowColor, -0.16, 0.35, 0, 0.006, 1.2, 0.006, { glow: true, boost: 1.4 });
+      tipY = 0.9; break;
+    }
+    case 'hammer':  // Artificer's rune hammer with a glowing core
+      part(w, UNIT.cyl, 0x4a3a2a, 0, 0.35, 0, 0.03, 1.1, 0.03);
+      part(w, UNIT.box, 0x6a6a74, 0, 0.95, 0, 0.36, 0.22, 0.22);
+      part(w, UNIT.box, gold, 0, 0.95, 0, 0.38, 0.05, 0.24);
+      part(w, UNIT.oct, glowColor, 0, 0.95, 0.12, 0.06, 0.08, 0.03, { glow: true, boost: 1.5 });
+      tipY = 0.95; break;
     case 'spear':
       part(w, UNIT.cyl, 0x3a2a3a, 0, 0.3, 0, 0.022, 2.0, 0.022);
       part(w, UNIT.cyl, gold, 0, 1.3, 0, 0.035, 0.06, 0.035);

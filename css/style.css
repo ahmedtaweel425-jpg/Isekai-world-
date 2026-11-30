@@ -395,7 +395,7 @@ body.touch-mode .hud-buttons .opt-hide { display: none; }
 .seg.tiers { flex-wrap: wrap; } .seg.tiers button { font-size: 11px; }
 @media (max-height: 500px) { .ws-panel { height: 96vh; } .ws-card { padding: 6px 8px; } .ws-card span { font-size: 10px; } .ws-head, .ws-foot { padding: 6px 10px; } }
 body.story-world [data-a="creative"], body.story-world [data-m="creative"] { display: none !important; }
-.realm-banner { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); font-size: 28px; font-weight: 900; letter-spacing: .12em; text-shadow: 0 0 20px currentColor, 0 2px 6px #000; pointer-events: none; opacity: 0; transition: opacity .6s; z-index: 30; text-align: center; }
+.realm-banner { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); font-size: 28px; font-weight: 900; letter-spacing: .12em; text-shadow: 0 0 20px currentColor, 0 2px 6px #000; pointer-events: none; opacity: 0; transition: opacity .6s; z-index: 11; text-align: center; }
 .realm-banner.show { opacity: 1; }
 .realm-banner small { display: block; font-size: 13px; letter-spacing: .3em; opacity: .85; }
 .chrono-flash { position: fixed; inset: 0; z-index: 40; pointer-events: none; background: radial-gradient(circle, rgba(255,255,255,.0) 0%, rgba(120,200,255,.55) 70%, rgba(20,10,60,.9) 100%); opacity: 0; transition: opacity .5s; }
@@ -421,3 +421,19 @@ body.touch-mode .building-plate { bottom: 44px; }
 /* dark translucent pill behind the top-right HUD icons */
 .hud-buttons { padding: 4px; border-radius: 999px; background: rgba(12,8,32,.55); border: 1px solid rgba(190,170,255,.22); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .hud-buttons .btn { border-radius: 999px; }
+
+/* Legion siege battle HUD */
+.legion-hud { position: fixed; left: 50%; top: 8px; transform: translateX(-50%); z-index: 25; pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.legion-hud.hidden { display: none; }
+.lg-bar { display: flex; align-items: center; gap: 8px; font-weight: 800; text-shadow: 0 1px 3px #000; padding: 4px 12px; border-radius: 999px; background: rgba(12,8,32,.65); }
+.lg-track { width: min(320px, 40vw); height: 10px; border-radius: 6px; overflow: hidden; display: flex; background: #222; }
+.lg-fa { background: linear-gradient(90deg, #2a4ab0, #60a0ff); } .lg-fe { background: linear-gradient(90deg, #ff6070, #a01830); margin-left: auto; }
+.lg-orders { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+@media (max-height: 500px) { .legion-hud { top: 4px; } .lg-orders .btn { padding: 3px 7px; font-size: 10px; } }
+
+/* announcements never cover open windows; the battle bar sits above the boss bar */
+body.ui-open .realm-banner { opacity: 0 !important; }
+body.in-legion .boss-bar { top: 74px; }
+@media (max-height: 500px) { body.in-legion .boss-bar { top: 66px; } }
+body:not(.touch-mode) .legion-hud { top: 64px; }
+body:not(.touch-mode).in-legion .boss-bar { top: 136px; }

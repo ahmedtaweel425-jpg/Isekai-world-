@@ -6,11 +6,15 @@ import { NPC } from '../world/Allies.js';
 import { ENEMY_TYPES } from '../world/Enemy.js';
 import { Realms } from './Realms.js';
 import { RaceSystem } from '../character/RaceSystem.js';
+import { ClassSystem } from '../character/ClassSystem.js';
 import { Planet } from '../world/Planet.js';
 import { Voyage } from '../world/Voyage.js';
 import { Residents } from '../world/Residents.js';
 import { Cities } from '../world/Cities.js';
 import { CityLife } from '../world/CityLife.js';
+import { Legion } from '../kingdom/Legion.js';
+import { Royal } from '../kingdom/Royal.js';
+import { Factions } from '../world/Factions.js';
 
 // ================================================================================================
 // Expansion Update 1 hub. Everything here hooks into the existing engine from the outside
@@ -56,12 +60,24 @@ export class Expansion {
     this.buff = 0;
     this.craterGroup = new THREE.Group(); game.renderer.scene.add(this.craterGroup);
     this.races = new RaceSystem(game);
+    this.classes = new ClassSystem(game, this);      // Expansion 2: classes, awakening, fusion, mana core
     this.realms = new Realms(game, this);
     this.planet = game.planet = new Planet(game);      // streamed outer continents & oceans
     this.voyage = new Voyage(game, this);              // ships, airships, warp network
     this.cities = new Cities(game);                    // dense class-stratified kingdom cities
     this.residents = new Residents(game, this);        // named buildings, residents, bespoke quests
     this.cityLife = new CityLife(game, this);          // wards, noble rivalry, street life
+    this.legion = new Legion(game, this);              // Expansion 2: legion siege battles
+    this.royal = new Royal(game, this);                // royal governance
+    this.factions = new Factions(game, this);          // world factions, bounties, rumours
+    { const R = this.residents, t = R.targets.bind(R); R.targets = () => { const a = t(), b = this.factions.target(); if (b) a.push(b); return a; }; }
+    this.game.player.recalc(false);
+    window.addEventListener('keydown', (e) => {
+      if (this.game.mode !== 'play' || e.target.tagName === 'INPUT') return;
+      if (e.code === 'KeyK') this.game.ui.openWin(this.classes.ui, 'class');
+      else if (e.code === 'KeyO') this.game.ui.openWin(this.royal.ui, 'rule');
+      else if (e.code === 'KeyY') this.game.ui.openWin(this.factions.ui, 'tower');
+    });
     this.install();
   }
 
@@ -88,14 +104,14 @@ export class Expansion {
     W.damage = (target, amount, o = {}) => {
       const pl = g.player;
       if (o.source === pl && target !== pl) amount *= this.outgoingMul(target, o);
-      else if (target === pl) amount *= this.races.incomingMul(o);
+      else if (target === pl) amount *= this.races.incomingMul(o) * (this.factions?.incomingMul(o.source) || 1);
       return dmgFn(target, amount, o);
     };
     // Origin XP bonus (royal summoning) and racial stat changes.
     const pl = g.player, addXp = pl.addXp.bind(pl);
     pl.addXp = (v) => addXp(v * (this.setup.origin === 'royal' ? 1.15 : 1));
     const recalc = pl.recalc.bind(pl);
-    pl.recalc = (fill) => { recalc(fill); if (this.setup.origin === 'wilderness') pl.maxSt = Math.round(pl.maxSt * 1.25); this.races.applyStats(pl); if (fill) pl.st = pl.maxSt; };
+    pl.recalc = (fill) => { recalc(fill); if (this.setup.origin === 'wilderness') pl.maxSt = Math.round(pl.maxSt * 1.25); this.races.applyStats(pl); this.classes?.applyStats(pl); this.factions?.applyStats(pl); if (fill) { pl.st = pl.maxSt; pl.hp = pl.maxHp; pl.mp = pl.maxMp; } };
     pl.recalc(false);
     bus.on('skill:cast', ({ ult }) => { if (ult) { const t = pl.lockTarget || pl.aimTarget; this.crater(t?.alive ? t.pos : pl.pos.clone().addScaledVector(new THREE.Vector3(Math.sin(pl.facing), 0, Math.cos(pl.facing)), 6), 5); } });
     for (const c of this.d.craters) this.buildCrater(c);
@@ -112,7 +128,7 @@ export class Expansion {
     if (w === 'solarflare') m *= 1.15;
     if (w === 'manastorm' && !o.melee) m *= 1.15;
     if (this.buff > 0) m *= 1.2;
-    return m * this.races.outgoingMul(target, o);
+    return m * this.races.outgoingMul(target, o) * (o.melee ? 1 : (this.factions?.spellMul() || 1));
   }
 
   // New world: place the hero according to the chosen Isekai Origin.
@@ -187,6 +203,7 @@ export class Expansion {
   // Random world events every 30 s, mana weather, persistent battle craters
   update(dt) {
     const g = this.game;
+    document.body.classList.toggle('ui-open', g.mode !== 'play' || !!g.ui.anyOpen?.());
     if (g.mode !== 'play') return;
     const pl = g.player;
     this.races.update(dt);
@@ -195,6 +212,7 @@ export class Expansion {
     this.voyage.update(dt);
     this.residents.update(dt);
     this.cityLife.update(dt);
+    this.legion.update(dt); this.royal.update(dt); this.factions.update(dt); this.classes.update();
     this.cities.update(dt, g.elapsed);
     if (this.buff > 0) this.buff -= dt;
     // chrono snapshots: only in calm moments, never while a boss is near
