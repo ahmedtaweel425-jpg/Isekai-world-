@@ -16,7 +16,7 @@ export class Menu {
   showTitle() {
     const g = this.game;
     this.title.innerHTML = `
-      <div class="title-logo">ISEKAI<br>CHRONICLES</div>
+      <div class="title-logo">CHRONO<br>SOVEREIGN<small class="title-sub">SHATTERED FATES</small></div>
       <div class="title-tag">4 KINGDOMS · 1,500+ SKILLS · RULE YOUR OWN REALM</div>
       ${this.hasWorld('story') ? '<button class="btn primary" data-t="cont-story">▶ Continue Story & Survival</button>' : ''}
       ${this.hasWorld('creative') ? '<button class="btn" data-t="cont-creative">✨ Continue Creative Sandbox</button>' : ''}

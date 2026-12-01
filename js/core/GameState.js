@@ -89,7 +89,7 @@ export class GameState {
   exportJSON() { return JSON.stringify({ game: 'isekai-chronicles', exportedAt: new Date().toISOString(), data: JSON.parse(this.raw() || '{}') }, null, 1); }
   static validate(obj) {
     const d = obj?.data || obj;
-    if (!d || typeof d !== 'object' || !d.profile || !d.progress || typeof d.progress.level !== 'number') throw new Error('Not a valid Isekai Chronicles save file.');
+    if (!d || typeof d !== 'object' || !d.profile || !d.progress || typeof d.progress.level !== 'number') throw new Error('Not a valid Chrono Sovereign save file.');
     return d;
   }
   importJSON(text) { const d = GameState.validate(JSON.parse(text)); localStorage.setItem(this.key, JSON.stringify(d)); return d; }

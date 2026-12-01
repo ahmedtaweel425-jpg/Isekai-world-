@@ -1,4 +1,6 @@
-# DEV NOTES — Isekai Chronicles (handoff for the next session)
+# DEV NOTES — Chrono Sovereign: Shattered Fates (handoff for the next session)
+
+> The game was renamed from "Isekai Chronicles" after Expansion 8. Internal save keys (`isekai-chronicles-*`) were kept on purpose so existing saves still load.
 
 Read this first. It explains how the game is put together, how to test and deploy it, the conventions to keep, and what is still open. The owner doesn't write code and speaks Arabic. Reply in simple Arabic, and confirm in plain words what changed and what didn't.
 

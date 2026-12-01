@@ -509,3 +509,6 @@ body.touch-mode .tome-tracker { font-size: 10.5px; }
 .ch-steps { margin-top: 6px; display: flex; flex-direction: column; gap: 5px; }
 .ch-step { border-left: 2px solid rgba(255,255,255,.15); padding-left: 8px; }
 .ch-step.cur { border-left-color: #7affc8; }
+
+/* Game title: Chrono Sovereign — Shattered Fates */
+.title-logo .title-sub { display: block; font-size: .3em; letter-spacing: .42em; margin-top: 10px; opacity: .9; color: #c8b8ff; }
