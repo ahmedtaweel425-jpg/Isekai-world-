@@ -118,9 +118,26 @@ export class Expansion {
       else if (e.code === 'KeyL') this.game.ui.openWin(this.artifacts.ui, 'equip');
     });
     this.install();
+    this.guardVitals();                                // Task 4: keep HP/MP % through the whole recalc chain (installed last)
   }
 
   // ---------------------------------------------------------------------------------------------
+  // Every system that adds Max HP wraps player.recalc(); the inner layers re-apply the HP % before the
+  // outer layers grow Max HP, so each recalc used to shave current HP. This outermost wrapper records the
+  // HP / MP fraction BEFORE the whole chain and restores it after (fill = true still heals fully).
+  guardVitals() {
+    const pl = this.game.player, chain = pl.recalc;
+    const frac = (v, m) => (m > 0 && Number.isFinite(v) ? Math.min(1, Math.max(0, v / m)) : 1);
+    pl.recalc = (fill = false) => {
+      const hf = frac(pl.hp, pl.maxHp), mf = frac(pl.mp, pl.maxMp);
+      chain(fill);
+      if (!Number.isFinite(pl.maxHp) || pl.maxHp < 1) pl.maxHp = 1;
+      if (!Number.isFinite(pl.maxMp) || pl.maxMp < 0) pl.maxMp = 0;
+      if (!fill) { pl.hp = hf > 0 ? Math.max(1, Math.round(pl.maxHp * hf)) : 0; pl.mp = pl.maxMp * mf; }
+      pl.hp = Number.isFinite(pl.hp) ? Math.min(pl.maxHp, Math.max(0, pl.hp)) : pl.maxHp;
+      pl.mp = Number.isFinite(pl.mp) ? Math.min(pl.maxMp, Math.max(0, pl.mp)) : pl.maxMp;
+    };
+  }
   install() {
     const g = this.game, s = g.state;
     document.body.classList.toggle('story-world', s.worldMode !== 'creative');

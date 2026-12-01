@@ -11,6 +11,16 @@ python3 -m http.server 8000      # any static server works
 ```
 ES modules need to be served over HTTP; opening `index.html` directly with `file://` won't work. Three.js r160 is bundled in `vendor/` so the game runs offline; if that copy is missing, it loads from the jsDelivr CDN instead.
 
+## Evolution Fixes (Task 4)
+- **HP no longer drains** when your stats are recalculated (after evolving, changing gear or artifacts, racial frenzy…). Your HP percentage now stays the same when Max HP changes. Levelling up still fully heals you, as before.
+- **Dragon Alliance route can reach Tier 6.** If you allied with the Dragon Lord, defeating all Four Gods (the battle that follows the alliance) counts instead of slaying him.
+- **Clearer hit trials:**
+  - Each class's text names its own weapon (Necromancer: Scythe).
+  - The text explains which weapons count, and that attacks, skills and lingering damage all count.
+  - The ⚔ Classes tab warns you when your equipped weapon doesn't count.
+  - Archer mana arrows now count as Bow hits whatever weapon you hold.
+- **Quest Tome evolution trials** follow the tier you actually have, including in Creative and older saves.
+
 ## Save Fix — Separate Slots for Story & Creative
 - **Each world has its own slots.** Story & Survival has 3 manual slots and Creative Sandbox has 3 more. The pause menu shows which world you are in and only lists that world's slots. Saving over a used slot asks first.
 - **Saves know their world.** Autosaves, slots and exports now record the world mode, a format version and the time. Exports look like `{ game, format, mode, exportedAt, data }`.

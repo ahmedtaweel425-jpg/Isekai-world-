@@ -11,6 +11,7 @@ import { ARTIFACTS } from '../economy/Artifacts.js';
 import { HABITATS } from '../world/WorldRules.js';
 import { CLASS_SKILL_LEVELS, ULT_LEVEL } from '../core/Progression.js';
 import { reqFor } from '../core/LevelCap.js';
+import { archetypeOf } from '../combat/AnimeCombat.js';
 import { SKILL_REQ, EVO_REQ, FEATURES, ARCH_NAME, monName } from './Unlocks.js';
 import { TIER_LV, TIER_LABEL, TIER_MUL, TIER_NAMES, SIG, PASSIVE_TEXT } from './EvolutionData.js';
 
@@ -154,7 +155,7 @@ export class QuestTome {
     for (const c of Object.keys(EVOLUTION)) for (const tier of [1, 2]) {
       const r = EVO_REQ[c][tier];
       P(`Evolution Trial: ${EVOLUTION[c].names[tier]}`, `${CLASSES[c]?.name || c} tier ${tier + 1}/6 (${TIER_LABEL[tier]}, ×${TIER_MUL[tier]} stats). Trial: ${this.U.text(r)}. ${PASSIVE_TEXT[tier]} Unlocks ${EVOLUTION[c].names[tier]}${tier === 1 ? ` and skills ${EVOLUTION[c].skills.map((id) => SKILL_MAP.get(id)?.name).join(', ')}` : ` and ultimate ${SKILL_MAP.get(EVOLUTION[c].ult)?.name}`}.`,
-        () => (this.U.d.evo[c] || 0) >= tier ? [1, 1] : (this.game.player.profile.classId === c ? this.U.prog(r) : [0, 1]), { lv: TIER_LV[tier], unlock: { kind: 'evo', cls: c, tier } });
+        () => this.evoTier(c) >= tier ? [1, 1] : (this.game.player.profile.classId === c ? this.U.prog(r) : [0, 1]), { lv: TIER_LV[tier], unlock: { kind: 'evo', cls: c, tier } });
     }
     for (const f of FEATURES) P(`Feature: ${f.name}`, `${f.desc} Requirement: ${this.U.text(f.req)}.`, () => (this.U.d.feat[f.id] || !this.U.locked ? [1, 1] : this.U.prog(f.req)), { lv: f.req.v || f.req.of?.[0]?.v || 10, unlock: { kind: 'feature', id: f.id } });
     CORES.slice(1).forEach((C, i) => P(`Mana Core: ${C.name}`, `Lv ${C.lv} and ${C.res.toLocaleString()} mana resonance, then break through (K).`, () => [X.classes?.d.core || 0, i + 1], { lv: C.lv }));
@@ -190,11 +191,14 @@ export class QuestTome {
     for (const cc of Object.keys(EVOLUTION)) for (const tier of [3, 4, 5]) {
       const r = EVO_REQ[cc][tier], nm = TIER_NAMES[cc]?.[tier] || TIER_LABEL[tier], sig = tier >= 4 ? SKILL_MAP.get(SIG[cc]?.[tier - 4]) : null;
       const q = P(`Evolution Trial: ${nm}`, `${CLASSES[cc]?.name || cc} tier ${tier + 1}/6 (${TIER_LABEL[tier]}, ×${TIER_MUL[tier]} stats). Trial: ${this.U.text(r)}. ${PASSIVE_TEXT[tier]}${sig ? ` Signature ultimate: ${sig.name}.` : ''}`,
-        () => (this.U.d.evo[cc] || 0) >= tier ? [1, 1] : (this.game.player.profile.classId === cc ? this.U.prog(r) : [0, 1]), { lv: TIER_LV[tier], unlock: { kind: 'evo', cls: cc, tier } });
+        () => this.evoTier(cc) >= tier ? [1, 1] : (this.game.player.profile.classId === cc ? this.U.prog(r) : [0, 1]), { lv: TIER_LV[tier], unlock: { kind: 'evo', cls: cc, tier } });
       if (sig) this.skillQuest.set(sig.id, q.id);
     }
   }
   isDone(q) { const [a, m] = q.prog(); return a >= m; }
+  // the tier the game actually uses (Evolution6.tier: trials in locked Story worlds, level elsewhere) for the
+  // player's own class; other classes keep their stored trial tier
+  evoTier(c) { const own = this.game.player.profile.classId === c, t = own ? this.exp.evo6?.tier(c) : undefined; return Math.max(t ?? 0, this.U.d.evo[c] || 0); }
   done(q) { return !!this.d.done[q.id]; }
   tabStats(tab) { let n = 0, d = 0; for (const q of this.quests) if (q.tab === tab) { n++; if (this.d.done[q.id]) d++; } return [d, n]; }
 
@@ -313,6 +317,14 @@ class TomeUI extends Window {
     this.on('[data-pin]', 'click', (n2) => { T.pin(n2.dataset.pin); this.list(); }, L);
     this.on('[data-pg]', 'click', (n2) => { this.page[tab] = p + +n2.dataset.pg; this.list(); L.scrollTop = 0; this.body.scrollTop = 0; }, L);
   }
+  // Task 4: say plainly when the weapon in hand does not feed the next evolution trial's hit counter
+  weaponHint(k, curT) {
+    const pl = this.game.player, r = EVO_REQ[k]?.[curT + 1], c = r?.of?.find((x) => x.t === 'combo'); if (!c) return '';
+    const held = archetypeOf(pl.weaponType);
+    if (c.arch === 'bow') return '<div class="s muted">🏹 Your mana arrows count as Bow hits whatever weapon you hold.</div>';
+    return held === c.arch ? `<div class="s muted">✔ Your equipped weapon counts toward the next trial's hits (${ARCH_NAME[c.arch]}).</div>`
+      : `<div class="s" style="color:#ffb060">⚠ Your equipped ${pl.weaponType.charAt(0).toUpperCase() + pl.weaponType.slice(1)} does NOT count toward the next trial — hold a ${ARCH_NAME[c.arch]}.</div>`;
+  }
   classes(B) {
     const T = this.T, U = T.U, pl = this.game.player, mine = pl.profile.classId;
     B.innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:6px">Read live from the class registry. Evolution tiers need both a level and a trial; your current class's progress is shown.</div><div class="cards">${Object.keys(CLASSES).map((k) => {
@@ -323,7 +335,7 @@ class TomeUI extends Window {
       return `<div class="card" style="${k === mine ? 'border-color:#ffd36a' : ''}"><div class="t">${esc(C.name)}${k === mine ? ' ✦ (you)' : ''}</div>
         <div class="s"><b>Role:</b> ${ROLE[k] || '—'} · <b>Weapon:</b> ${C.weapon} · <b>Element:</b> ${ELEMENTS[C.element]?.name || C.element}<br><b>Stats:</b> HP ${S.hp} · MP ${S.mp} · ATK ${S.atk} · SPD ×${S.spd}<br>${esc(C.desc || '')}</div>
         <div class="s"><b>Signature skills:</b> ${(C.skills || []).map((id, i) => `${SKILL_MAP.get(id)?.name || id} (Lv ${CLASS_SKILL_LEVELS[i]})`).join(' · ')} · <b>Ultimate:</b> ${SKILL_MAP.get(C.ultimate)?.name || '—'} (Lv ${ULT_LEVEL})</div>
-        <div class="s">${tiers}</div></div>`;
+        <div class="s">${tiers}</div>${k === mine ? this.weaponHint(k, curT) : ''}</div>`;
     }).join('')}</div>`;
   }
   skills(B) {

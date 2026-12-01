@@ -183,7 +183,7 @@ export class ClassSystem {
     m.position.copy(from); m.lookAt(to);
     const len = from.distanceTo(to);
     g.fx.spawn(m, Math.max(0.12, len / 70), (k) => { m.position.lerpVectors(from, to, k); }, { keepGeo: false });
-    if (t) setTimeout(() => { if (t.alive) { W.damage(t, pl.atk * 0.9, { source: pl, element: CLASSES.archer.element }); g.particles.burst({ pos: to, count: 6, color: col, color2: 0xffffff, speed: 4, life: 0.3, size: 0.4 }); } }, Math.max(60, len / 70 * 1000));
+    if (t) setTimeout(() => { if (t.alive) { W.damage(t, pl.atk * 0.9, { source: pl, element: CLASSES.archer.element, arrow: this.cls === 'archer' }); g.particles.burst({ pos: to, count: 6, color: col, color2: 0xffffff, speed: 4, life: 0.3, size: 0.4 }); } }, Math.max(60, len / 70 * 1000));
   }
 }
 

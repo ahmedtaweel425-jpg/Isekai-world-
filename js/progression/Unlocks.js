@@ -19,7 +19,9 @@ import { evoReqs, TIER_NAMES, SIG } from './EvolutionData.js';
 const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const RAR = { common: 0, rare: 1, epic: 2, legendary: 3 };
 const ARCH_OF_FORM = { arc: 'blade', blink: 'dagger', barrage: 'dagger', chain: 'spear', orbit: 'bow', beam: 'staff', meteor: 'heavy', nova: 'heavy', domain: 'staff', summon: 'staff', barrier: 'heavy', singularity: 'staff' };
-export const ARCH_NAME = { blade: 'Sword/Katana', spear: 'Spear', heavy: 'Greatsword/Hammer', dagger: 'Daggers', bow: 'Bow', staff: 'Staff' };
+// weapon families of the hit counter (archetypeOf): every weapon listed counts for its family
+export const ARCH_NAME = { blade: 'Sword, Katana or Scythe', spear: 'Spear', heavy: 'Greatsword or Hammer', dagger: 'Twin Daggers', bow: 'Bow', staff: 'Staff' };
+const WPN_NAME = { sword: 'Sword', katana: 'Katana', scythe: 'Scythe', spear: 'Spear', greatsword: 'Greatsword', hammer: 'Hammer', daggers: 'Twin Daggers', bow: 'Bow', staff: 'Staff' };
 const KILL_OF_EL = { fire: 'imp', ice: 'wolf', lightning: 'griffin', wind: 'griffin', earth: 'golem', nature: 'slime', holy: 'skeleton', shadow: 'darkmage', blood: 'orc', plasma: 'golem', soul: 'skeleton', gravity: 'golem', spatial: 'wyvern', time: 'darkmage', void: 'demon_soldier', chaos: 'demon_soldier' };
 const MON_NAME = { slime: 'Slimes', goblin: 'Goblins', wolf: 'Wolves', griffin: 'Griffins', golem: 'Golems', darkmage: 'Abyssal Cultists', skeleton: 'Skeleton Knights', orc: 'Orcs', imp: 'Imps', wyvern: 'Wyverns', demon_soldier: 'Demon Legionnaires', elf_ranger: 'Sylvan Rangers', royal_knight: 'Aurelian Knights' };
 export const monName = (t) => MON_NAME[t] || t;
@@ -51,6 +53,7 @@ export const EVO_REQ = {};
 for (const c of Object.keys(EVOLUTION)) {
   const arch = archetypeOf(CLASSES[c]?.weapon);
   EVO_REQ[c] = evoReqs(arch);   // Expansion 8: 6 tiers (Lv 1 / 50 / 150 / 350 / 650 / 1000)
+  for (const r of EVO_REQ[c]) for (const x of r?.of || []) if (x.t === 'combo') x.w = CLASSES[c]?.weapon;   // text names the class's own weapon
 }
 export const FEATURES = [
   { id: 'f_slots', name: 'Skill Slots 2–4', req: { t: 'lv', v: SLOT_LEVELS[3] }, desc: `Extra active skill slots open at Lv ${SLOT_LEVELS.slice(1).join(' / ')}.` },
@@ -89,7 +92,7 @@ export class Unlocks {
     const g = this.game, pl = g.player, W = g.world, dmg = W.damage.bind(W);
     W.damage = (t, amount, o = {}) => {
       const hp = t.hp, r = dmg(t, amount, o);
-      if (o.source === pl && t.team === 'enemy' && hp > t.hp) { this.inc('hit:' + archetypeOf(pl.weaponType)); if (o.element) t._lastEl = o.element; }
+      if (o.source === pl && t.team === 'enemy' && hp > t.hp) { this.inc('hit:' + (o.arrow ? 'bow' : archetypeOf(pl.weaponType)));   /* Archer mana arrows are bow hits whatever is held */ if (o.element) t._lastEl = o.element; }
       return r;
     };
     bus.on('kill', (e) => {
@@ -126,7 +129,7 @@ export class Unlocks {
       case 'kills': return this.c('k:' + r.mon) >= r.n;
       case 'dungeon': return !!st.dungeons?.cleared?.[r.id];
       case 'dcount': return Object.keys(st.dungeons?.cleared || {}).length >= r.n;
-      case 'boss': return r.id === 'fate_dragonlord' ? ['hero', 'usurp'].includes(F?.d.route.dragon) : !!g.bosses?.d.slain[r.id];
+      case 'boss': return r.id === 'fate_dragonlord' ? this.dragonDone() : !!g.bosses?.d.slain[r.id];
       case 'wboss': return WORLD_BOSSES.filter((w) => g.bosses?.d.slain[w.id]).length >= r.n;
       case 'art': return (this.exp.artifacts?.d.owned.length || 0) >= r.n;
       case 'bond': { const s = F?.d.h[r.k]; return !!s && (r.persona ? s.persona : s.stage >= r.s); }
@@ -147,6 +150,7 @@ export class Unlocks {
       case 'dcount': return [Object.keys(st.dungeons?.cleared || {}).length, r.n];
       case 'wboss': return [WORLD_BOSSES.filter((w) => g.bosses?.d.slain[w.id]).length, r.n];
       case 'art': return [this.exp.artifacts?.d.owned.length || 0, r.n];
+      case 'boss': if (r.id === 'fate_dragonlord' && F?.d.route.dragon === 'ally') return [this.dragonDone() ? 4 : (F.d.flags.gods?.slain?.length || 0), 4]; return [this.met(r) ? 1 : 0, 1];
       case 'bond': { const s = F?.d.h[r.k]; return r.persona ? [s?.persona ? 1 : 0, 1] : [s?.stage || 0, r.s]; }
       case 'squad': return [g.party?.d.heroes?.length || 0, r.n];
       case 'heroines': return [HEROINE_KEYS.filter((k) => F?.d.h[k].rec).length, r.n];
@@ -159,11 +163,16 @@ export class Unlocks {
   text(r) {
     switch (r.t) {
       case 'lv': return `Reach Lv ${r.v}`;
-      case 'combo': return `Land ${r.n.toLocaleString()} combo hits with ${ARCH_NAME[r.arch]}`;
+      case 'combo': {
+        const n = r.n.toLocaleString();
+        if (r.arch === 'bow') return `Land ${n} Bow hits (your mana arrows count whatever weapon you hold)`;
+        const fam = ARCH_NAME[r.arch], own = WPN_NAME[r.w];
+        return `${own ? `Land ${n} hits with your ${own}` : `Land ${n} hits with a ${fam}`} (${own && fam !== own ? `any ${fam} counts; ` : ''}attacks, skills and lingering damage all count)`;
+      }
       case 'kills': return `Defeat ${r.n.toLocaleString()} ${monName(r.mon)}`;
       case 'dungeon': { const D = DUNGEONS.find((d) => d.id === r.id); return `Clear the dungeon ${D?.name || r.id} (Lv ${D?.level ?? '?'})`; }
       case 'dcount': return `Clear ${r.n} different dungeons`;
-      case 'boss': return r.id === 'fate_dragonlord' ? 'Defeat the Dragon Lord Aethelgard (Lv 960)' : `Defeat ${BOSS_LIST.find((b) => b.id === r.id)?.name || r.id}${r.id === 'wb_demonlord' ? ' (Lv 820)' : ''}`;
+      case 'boss': return r.id === 'fate_dragonlord' ? 'Defeat the Dragon Lord Aethelgard (Lv 960) — or, if you allied with him, defeat all Four Gods' : `Defeat ${BOSS_LIST.find((b) => b.id === r.id)?.name || r.id}${r.id === 'wb_demonlord' ? ' (Lv 820)' : ''}`;
       case 'wboss': return `Defeat ${r.n} World Boss${r.n > 1 ? 'es' : ''}`;
       case 'art': return `Own ${r.n} artifact${r.n > 1 ? 's' : ''}`;
       case 'bond': return r.persona ? `Unlock ${HEROINES[r.k].name}'s Secret Persona` : `Reach bond chapter ${r.s}/4 with ${HEROINES[r.k].name}`;
@@ -174,6 +183,12 @@ export class Unlocks {
       case 'all': return r.of.map((x) => this.text(x)).join(' + ');
       default: return '?';
     }
+  }
+  // Tier 6 story trial: slay the Dragon Lord (hero / usurp routes), or — on the Dragon Alliance route, where he is
+  // never fought — defeat all Four Gods (resolveGods() records route.gods only after all four have fallen).
+  dragonDone() {
+    const R = this.exp.fates?.d.route; if (!R) return false;
+    return ['hero', 'usurp'].includes(R.dragon) || (R.dragon === 'ally' && ['survival', 'destruction'].includes(R.gods));
   }
   // the requirement for a skill FOR THIS PLAYER (their class signature skills keep the class levels)
   reqOf(id) {
