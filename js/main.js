@@ -155,7 +155,7 @@ class Game {
     const blob = new Blob([this.state.exportJSON()], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `chrono-sovereign-${(this.state.profile.name || 'hero').replace(/[^a-z0-9]/gi, '_')}-Lv${this.player.level}.json`;
+    a.download = `chrono-sovereign-${this.state.worldMode}-${(this.state.profile.name || 'hero').replace(/[^a-z0-9]/gi, '_')}-Lv${this.player.level}.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     bus.emit('toast', { text: '⬇ Save exported as JSON.' });

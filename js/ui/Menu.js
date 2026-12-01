@@ -1,4 +1,4 @@
-import { SAVE_KEYS, setActiveWorld } from '../core/GameState.js';
+import { SAVE_KEYS, setActiveWorld, MODE_NAME } from '../core/GameState.js';
 import { EDITIONS, switchEdition } from '../core/Edition.js';
 import { ART_STYLES, STYLE_KEYS } from '../engine/Visuals.js';
 import { TIER_KEYS, TIER_INFO } from '../engine/Renderer.js';
@@ -98,7 +98,9 @@ export class Menu {
         <div class="setting"><span>Touch Controls</span><div class="seg">${['auto', 'on', 'off'].map((v) => `<button class="${s.touch === v ? 'on' : ''}" data-b="touch:${v}">${v}</button>`).join('')}</div></div>
         <div class="h2" style="margin-top:8px">Save / Load</div>
         <div class="muted" style="font-size:12px">Autosaves every minute to this browser. Use slots for backups, and Export to keep a file you can import on any device.</div>
-        ${[1, 2, 3].map((i) => { const inf = g.state.slotInfo(i); return `<div class="row" style="flex-wrap:nowrap"><span style="flex:1;font-size:12px">Slot ${i}: ${inf ? `${inf.name} Lv.${inf.level}${inf.tier ? ' ✦T' + inf.tier : ''}${inf.kingdom ? ' · ' + inf.kingdom : ''} <span class="muted">${inf.at ? new Date(inf.at).toLocaleString() : ''}</span>` : '<span class="muted">empty</span>'}</span><button class="btn small" data-slot-save="${i}">Save</button>${inf ? `<button class="btn small" data-slot-load="${i}">Load</button>` : ''}</div>`; }).join('')}
+        <div style="font-size:12px;margin:2px 0">Current world: <b>${g.state.worldMode === 'creative' ? '✨' : '⚔'} ${MODE_NAME[g.state.worldMode]}</b> <span class="muted">— these slots belong to this world only</span></div>
+        ${[1, 2, 3].map((i) => this.slotRow(g.state.slotInfo(i), i, `${g.state.worldMode === 'creative' ? '✨' : '⚔'} Slot ${i}`, 'slot')).join('')}
+        ${(() => { const L = [1, 2, 3].map((i) => [i, g.state.legacySlotInfo(i)]).filter(([, inf]) => inf); return L.length ? `<div class="muted" style="font-size:11px;margin-top:4px">📦 Old slots (from an earlier version — world unknown). Loading one asks first and replaces your current ${MODE_NAME[g.state.worldMode]} save; the old slot is kept.</div>${L.map(([i, inf]) => this.slotRow(inf, i, `📦 Old ${i}`, 'legacy')).join('')}` : ''; })()}
         <div class="row"><button class="btn" style="flex:1" data-m="save">💾 Save Now</button><button class="btn" style="flex:1" data-m="export">⬇ Export JSON</button><button class="btn" style="flex:1" data-m="import">⬆ Import JSON</button></div>
         <input type="file" accept=".json,application/json" data-file class="hidden">
         <button class="btn gold" data-m="worldsetup">🌍 New World Setup</button>
@@ -139,13 +141,44 @@ export class Menu {
         default: break;
       }
     }));
-    this.pause.querySelectorAll('[data-slot-save]').forEach((b) => b.addEventListener('click', () => { g.save(); g.state.saveToSlot(+b.dataset.slotSave); bus.emit('toast', { text: `💾 Saved to slot ${b.dataset.slotSave}` }); this.open(); }));
-    this.pause.querySelectorAll('[data-slot-load]').forEach((b) => b.addEventListener('click', () => { if (confirm(`Load slot ${b.dataset.slotLoad}? Unsaved progress will be lost.`)) { try { g.state.loadSlot(+b.dataset.slotLoad); g.reloadToContinue(); } catch (e) { alert(e.message); } } }));
+    const W = MODE_NAME[g.state.worldMode];
+    this.pause.querySelectorAll('[data-slot-save]').forEach((b) => b.addEventListener('click', () => {
+      const i = b.dataset.slotSave;
+      if (g.state.slotInfo(+i) && !confirm(`Overwrite ${W} slot ${i}?`)) return;
+      g.save(); g.state.saveToSlot(+i); bus.emit('toast', { text: `💾 Saved to ${W} slot ${i}` }); this.open();
+    }));
+    this.pause.querySelectorAll('[data-slot-load]').forEach((b) => b.addEventListener('click', () => { if (confirm(`Load ${W} slot ${b.dataset.slotLoad}? Unsaved progress will be lost.`)) { try { g.state.loadSlot(+b.dataset.slotLoad); g.reloadToContinue(); } catch (e) { alert(e.message); } } }));
+    this.pause.querySelectorAll('[data-legacy-load]').forEach((b) => b.addEventListener('click', () => {
+      const i = +b.dataset.legacyLoad, inf = g.state.legacySlotInfo(i); if (!inf) return;
+      if (!confirm(`Old slot ${i}: ${inf.name} Lv.${inf.level}\n\nThis slot is from an earlier version, so the game can't tell which world it came from.\n\nLoad it into ${W}? Your current ${W} save will be replaced (the old slot is kept).`)) return;
+      try { g.state.loadLegacySlot(i); g.reloadToContinue(); } catch (e) { alert(e.message); }
+    }));
+    this.pause.querySelectorAll('[data-legacy-del]').forEach((b) => b.addEventListener('click', () => {
+      const i = +b.dataset.legacyDel, inf = g.state.legacySlotInfo(i);
+      if (inf && confirm(`Delete old slot ${i} (${inf.name} Lv.${inf.level}) permanently?`)) { g.state.deleteLegacySlot(i); this.open(); }
+    }));
     this.pause.querySelector('[data-file]').addEventListener('change', (e) => {
       const f = e.target.files[0]; if (!f) return;
-      f.text().then((t) => { try { g.state.importJSON(t); g.reloadToContinue(); } catch (err) { alert('Import failed: ' + err.message); } });
+      e.target.value = '';
+      f.text().then((t) => {
+        let r; try { r = g.state.inspectJSON(t); } catch (err) { alert('Import failed: ' + err.message + '\nNo saves were changed.'); return; }
+        const who = `${r.name} Lv.${r.level}`;
+        if (r.mode && !r.match) { alert(`Import blocked: "${who}" is a ${MODE_NAME[r.mode]} save, but you are in ${W}.\n\nOpen ${MODE_NAME[r.mode]} from the title screen and import it there. No saves were changed.`); return; }
+        const q = r.legacy
+          ? `"${who}" is from an earlier version, so the game can't tell which world it came from.\n\nImport it into ${W}? Your current ${W} save will be replaced.`
+          : `Import "${who}" (${W})? Your current ${W} save will be replaced.`;
+        if (!confirm(q)) return;
+        try { g.state.importJSON(t, r.legacy); g.reloadToContinue(); } catch (err) { alert('Import failed: ' + err.message + '\nNo saves were changed.'); }
+      });
     });
     this.pause.addEventListener('click', (e) => { if (e.target === this.pause) g.ui.closeAll(); }, { once: true });
+  }
+  slotRow(inf, i, label, kind) {
+    const body = inf ? `${inf.name} Lv.${inf.level}${inf.tier ? ' ✦T' + inf.tier : ''}${inf.kingdom ? ' · ' + inf.kingdom : ''} <span class="muted">${inf.at ? new Date(inf.at).toLocaleString() : ''}</span>` : '<span class="muted">empty</span>';
+    const btns = kind === 'slot'
+      ? `<button class="btn small" data-slot-save="${i}">Save</button>${inf ? `<button class="btn small" data-slot-load="${i}">Load</button>` : ''}`
+      : `<button class="btn small" data-legacy-load="${i}">Load…</button><button class="btn small danger" data-legacy-del="${i}">✕</button>`;
+    return `<div class="row" style="flex-wrap:nowrap"><span style="flex:1;font-size:12px">${label}: ${body}</span>${btns}</div>`;
   }
   close() { this.pause.classList.add('hidden'); }
   isOpen() { return !this.pause.classList.contains('hidden'); }

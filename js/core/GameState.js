@@ -6,7 +6,15 @@ export const activeWorld = () => { try { return localStorage.getItem(ACTIVE_KEY)
 export const setActiveWorld = (m) => { try { localStorage.setItem(ACTIVE_KEY, m === 'creative' ? 'creative' : 'story'); } catch { /* ignore */ } };
 const SETTINGS_KEY = 'isekai-chronicles-settings-v1';
 const EXTRA = ['inv', 'guild', 'party', 'kingdom', 'travel', 'dungeons', 'bosses', 'tourney', 'divine', 'setup', 'expansion'];
-const SLOT_KEY = (i) => `isekai-chronicles-slot-${i}`;
+// Manual save slots: 3 per world mode (save fix). Slots from before the fix used one shared key
+// with no mode stored ("legacy"): they are kept untouched and only loaded after a confirmation.
+const LEGACY_SLOT_KEY = (i) => `isekai-chronicles-slot-${i}`;
+const SLOT_KEY = (mode, i) => `isekai-chronicles-slot-${mode}-${i}`;
+const BACKUP_KEY = (mode) => `isekai-chronicles-backup-${mode}`;      // previous autosave, kept before a load/import replaces it
+export const SAVE_FORMAT = 4;
+export const GAME_ID = 'chrono-sovereign';
+export const MODE_NAME = { story: 'Story & Survival', creative: 'Creative Sandbox' };
+const MODES = ['story', 'creative'];
 
 export const defaultProfile = () => ({
   name: 'Summoned Hero',
@@ -79,24 +87,62 @@ export class GameState {
       localStorage.setItem(this.key, JSON.stringify({
         profile: this.profile, progress: this.progress, creative: this.creative,
         creativeOpts: this.creativeOpts, world: this.world,
-        ...Object.fromEntries(EXTRA.map((k) => [k, this[k]])), version: 3, savedAt: Date.now(),
+        ...Object.fromEntries(EXTRA.map((k) => [k, this[k]])), version: SAVE_FORMAT, worldMode: this.worldMode, savedAt: Date.now(),
       }));
       this.hasSave = true;
       return true;
     } catch { return false; }
   }
   raw() { try { return localStorage.getItem(this.key); } catch { return null; } }
-  exportJSON() { return JSON.stringify({ game: 'isekai-chronicles', exportedAt: new Date().toISOString(), data: JSON.parse(this.raw() || '{}') }, null, 1); }
+  exportJSON() {
+    const data = JSON.parse(this.raw() || '{}');
+    return JSON.stringify({ game: GAME_ID, format: SAVE_FORMAT, mode: this.worldMode, exportedAt: new Date().toISOString(), data }, null, 1);
+  }
   static validate(obj) {
     const d = obj?.data || obj;
     if (!d || typeof d !== 'object' || !d.profile || !d.progress || typeof d.progress.level !== 'number') throw new Error('Not a valid Chrono Sovereign save file.');
     return d;
   }
-  importJSON(text) { const d = GameState.validate(JSON.parse(text)); localStorage.setItem(this.key, JSON.stringify(d)); return d; }
-  slotInfo(i) { try { const s = JSON.parse(localStorage.getItem(SLOT_KEY(i))); return s ? { name: s.profile?.name, level: s.progress?.level, at: s.savedAt, kingdom: s.kingdom?.founded ? s.kingdom.name : null, tier: s.divine?.tier || 0 } : null; } catch { return null; } }
-  saveToSlot(i) { const r = this.raw(); if (r) localStorage.setItem(SLOT_KEY(i), r); }
-  loadSlot(i) { const r = localStorage.getItem(SLOT_KEY(i)); if (!r) return false; GameState.validate(JSON.parse(r)); localStorage.setItem(this.key, r); return true; }
-  deleteSlot(i) { localStorage.removeItem(SLOT_KEY(i)); }
+  // Which world a save belongs to: 'story' | 'creative' | null (legacy, unknown). Never guessed from the
+  // "creative" (God Mode) flag — a Story world can have God Mode on.
+  static modeOf(obj) {
+    const d = obj?.data || obj, a = obj?.data ? obj.mode : undefined, b = d?.worldMode;
+    for (const m of [a, b]) if (m !== undefined && !MODES.includes(m)) throw new Error('This save file has an unknown world mode.');
+    if (a && b && a !== b) throw new Error('This save file is damaged (its world mode does not match its data).');
+    return a || b || null;
+  }
+  // Read and check a save file WITHOUT changing anything. Returns { data, mode, legacy, match }.
+  inspectJSON(text) {
+    let obj; try { obj = JSON.parse(text); } catch { throw new Error('The file is not valid JSON.'); }
+    const data = GameState.validate(obj), mode = GameState.modeOf(obj);
+    return { data, mode, legacy: !mode, match: mode === this.worldMode, name: data.profile?.name || 'Hero', level: data.progress.level };
+  }
+  // Write checked data into the CURRENT world's autosave. A save of the other mode is refused; a
+  // legacy save needs allowLegacy (the caller asked the player first). The replaced autosave is backed up.
+  _writeCurrent(data, mode, allowLegacy) {
+    if (mode && mode !== this.worldMode) throw new Error(`This is a ${MODE_NAME[mode]} save. You are in ${MODE_NAME[this.worldMode]} — switch worlds from the title screen to use it.`);
+    if (!mode && !allowLegacy) throw new Error('This save is from an older version and needs confirmation.');
+    const out = JSON.stringify({ ...data, worldMode: this.worldMode });
+    const prev = this.raw(); if (prev) localStorage.setItem(BACKUP_KEY(this.worldMode), prev);
+    localStorage.setItem(this.key, out);
+  }
+  importJSON(text, allowLegacy = false) { const r = this.inspectJSON(text); this._writeCurrent(r.data, r.mode, allowLegacy); return r.data; }
+  static info(s, legacy = false) { return s ? { name: s.profile?.name, level: s.progress?.level, at: s.savedAt, kingdom: s.kingdom?.founded ? s.kingdom.name : null, tier: s.divine?.tier || 0, mode: legacy ? null : (s.worldMode || null), legacy } : null; }
+  slotInfo(i) { try { return GameState.info(JSON.parse(localStorage.getItem(SLOT_KEY(this.worldMode, i)))); } catch { return null; } }
+  saveToSlot(i) {
+    const r = this.raw(); if (!r) return false;
+    const d = JSON.parse(r); d.worldMode = this.worldMode; d.version = SAVE_FORMAT; d.savedAt = d.savedAt || Date.now();
+    localStorage.setItem(SLOT_KEY(this.worldMode, i), JSON.stringify(d)); return true;
+  }
+  loadSlot(i) {
+    const r = localStorage.getItem(SLOT_KEY(this.worldMode, i)); if (!r) return false;
+    const obj = JSON.parse(r), d = GameState.validate(obj); this._writeCurrent(d, GameState.modeOf(obj) || this.worldMode, false); return true;
+  }
+  deleteSlot(i) { localStorage.removeItem(SLOT_KEY(this.worldMode, i)); }
+  // legacy (pre-fix) shared slots — read-only except an explicit, confirmed load or delete
+  legacySlotInfo(i) { try { return GameState.info(JSON.parse(localStorage.getItem(LEGACY_SLOT_KEY(i))), true); } catch { return null; } }
+  loadLegacySlot(i) { const r = localStorage.getItem(LEGACY_SLOT_KEY(i)); if (!r) return false; const d = GameState.validate(JSON.parse(r)); this._writeCurrent(d, null, true); return true; }
+  deleteLegacySlot(i) { localStorage.removeItem(LEGACY_SLOT_KEY(i)); }
   resetProgress() { this.progress = defaultProgress(); this.world = null; this.needsReset = true; }
   xpToNext(level = this.progress.level) { return Math.floor(80 * Math.pow(level, 1.45) + 40); }
 }
