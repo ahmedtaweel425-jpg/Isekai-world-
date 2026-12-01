@@ -22,12 +22,12 @@ import { xpUnit, BOSS_KE, FIRST_KE } from '../progression/XpCurve.js';
 // phase breaks, barriers, Judgment and Starfall. cap / capT = the most one boss hit may remove (share of the
 // hero's Max HP) for untelegraphed / telegraphed damage — no rank can one-shot a hero from full HP.
 export const RANKS = [
-  { key: 'ferocious', name: 'Ferocious', icon: '◆', color: '#7fe07a', hits: 35, die: 14, cap: 0.15, capT: 0.27, dot: 0.15, cad: 9.0, sig: 0.2, gold: 40, desc: 'Entry-level boss. Telegraphed slams — learn to read the red circles.' },
-  { key: 'predator', name: 'Predator', icon: '◆◆', color: '#ffd23a', hits: 50, die: 10, cap: 0.2, capT: 0.38, dot: 0.12, cad: 7.5, sig: 0.35, gold: 90, desc: 'Aggressive hunter. Line pounces — step sideways, not back.' },
-  { key: 'tyrant', name: 'Tyrant', icon: '◆◆◆', color: '#ff8a2a', hits: 70, die: 8, cap: 0.26, capT: 0.5, dot: 0.1, cad: 6.5, sig: 0.45, gold: 200, desc: 'Crushing blows and an enrage at half HP that speeds up every attack.' },
-  { key: 'cataclysm', name: 'Cataclysm', icon: '✦', color: '#ff3a5a', hits: 95, die: 6.5, cap: 0.32, capT: 0.62, dot: 0.08, cad: 6.0, sig: 0.55, gold: 450, desc: 'Area-denial fields, phase breaks at 66% / 33%, and an opening after each field.' },
-  { key: 'sovereign', name: 'Sovereign', icon: '✦✦', color: '#c070ff', hits: 125, die: 5.5, cap: 0.38, capT: 0.74, dot: 0.06, cad: 5.5, sig: 0.65, gold: 1000, desc: 'Barriers at each phase and cross-shaped Royal Decrees. Break the barrier, punish the opening.' },
-  { key: 'eternal', name: 'Eternal', icon: '✦✦✦', color: '#fff3a0', hits: 160, die: 4.5, cap: 0.45, capT: 0.85, dot: 0.04, cad: 5.0, sig: 0.75, gold: 2500, desc: 'Starfall chases you; Eternal Judgment blasts the arena — stand at its feet, then strike while it is exposed.' },
+  { key: 'ferocious', dotCap: 0.02, name: 'Ferocious', icon: '◆', color: '#7fe07a', hits: 35, die: 14, cap: 0.15, capT: 0.27, dot: 0.15, cad: 9.0, sig: 0.2, gold: 40, desc: 'Entry-level boss. Telegraphed slams — learn to read the red circles.' },
+  { key: 'predator', dotCap: 0.03, name: 'Predator', icon: '◆◆', color: '#ffd23a', hits: 50, die: 10, cap: 0.2, capT: 0.38, dot: 0.12, cad: 7.5, sig: 0.35, gold: 90, desc: 'Aggressive hunter. Line pounces — step sideways, not back.' },
+  { key: 'tyrant', dotCap: 0.04, name: 'Tyrant', icon: '◆◆◆', color: '#ff8a2a', hits: 70, die: 8, cap: 0.26, capT: 0.5, dot: 0.1, cad: 6.5, sig: 0.45, gold: 200, desc: 'Crushing blows and an enrage at half HP that speeds up every attack.' },
+  { key: 'cataclysm', dotCap: 0.05, name: 'Cataclysm', icon: '✦', color: '#ff3a5a', hits: 95, die: 6.5, cap: 0.32, capT: 0.62, dot: 0.08, cad: 6.0, sig: 0.55, gold: 450, desc: 'Area-denial fields, phase breaks at 66% / 33%, and an opening after each field.' },
+  { key: 'sovereign', dotCap: 0.06, name: 'Sovereign', icon: '✦✦', color: '#c070ff', hits: 125, die: 5.5, cap: 0.38, capT: 0.74, dot: 0.06, cad: 5.5, sig: 0.65, gold: 1000, desc: 'Barriers at each phase and cross-shaped Royal Decrees. Break the barrier, punish the opening.' },
+  { key: 'eternal', dotCap: 0.07, name: 'Eternal', icon: '✦✦✦', color: '#fff3a0', hits: 160, die: 4.5, cap: 0.45, capT: 0.85, dot: 0.04, cad: 5.0, sig: 0.75, gold: 2500, desc: 'Starfall chases you; Eternal Judgment blasts the arena — stand at its feet, then strike while it is exposed.' },
 ];
 export const RANK_IDX = Object.fromEntries(RANKS.map((r, i) => [r.key, i]));
 export const rankByKey = (k) => RANKS[RANK_IDX[k] ?? 0];
@@ -42,10 +42,9 @@ export function refHero(L) {
   const lg = (x, y) => Math.exp(Math.log(x) + (Math.log(y) - Math.log(x)) * t);
   return { atk: lg(a[1], b[1]), hp: lg(a[2], b[2]), def: a[3] + (b[3] - a[3]) * t, red: a[4] + (b[4] - a[4]) * t };
 }
-// average basic hit ÷ (ATK after the boss's DEF), measured in-game for the reference hero (Task 6.1 calibration):
-// combos, crits, finishers and skill-weapon scaling change with level, so it is a curve, not a constant.
-const HIT_KS = [[1, 1.5], [10, 1.5], [30, 1.2], [40, 1.3], [300, 1.6], [820, 1.6], [960, 1.4], [1000, 1.4]];
-export function hitK(L) { let i = 0; while (i < HIT_KS.length - 2 && HIT_KS[i + 1][0] < L) i++; const a = HIT_KS[i], b = HIT_KS[i + 1], t = Math.max(0, Math.min(1, (L - a[0]) / (b[0] - a[0]))); return a[1] + (b[1] - a[1]) * t; }
+// average basic hit ÷ (ATK after the boss's DEF). Task 6.1 calibration (reference hero, Lv 10 → 960): single
+// 6-hit samples ranged 1.3–2.0 (crits and finishers), with no trend by level; the mean is ≈ 1.6.
+export const hitK = () => 1.6;
 const ENEMY_HIT_K = 1.2;      // average enemy attack multiplier (atk.dmg)
 
 // --------------------------------------------------------------------------------- rank assignment
@@ -75,7 +74,11 @@ export class BossRanks {
     const W = game.world, dmg = W.damage.bind(W);
     W.damage = (t, a, o = {}) => {
       const pl = game.player, src = o.source;
-      if (t === pl && src?._rk && a > 0) { const R = src._rk.R, tele = o.color === '#ff5060'; a = Math.min(a, (tele ? R.capT : R.cap) * pl.maxHp * (100 + Math.max(0, pl.def || 0)) / 100); }
+      if (t === pl && src?._rk && a > 0) {
+        const R = src._rk.R, tele = o.color === '#ff5060';
+        if (o.dot) a = Math.min(a, pl.maxHp * R.dotCap);   // burn / poison ticks from a boss's skills scale with rank
+        else a = Math.min(a, (tele ? R.capT : R.cap) * pl.maxHp * (100 + Math.max(0, pl.def || 0)) / 100);
+      }
       else if (t?._rk?.exposed > 0 && src === pl) a *= 1.3;
       return dmg(t, a, o);
     };
@@ -163,7 +166,7 @@ export class BossRanks {
       case 'pounce': {
         this.say(e, 'POUNCE');
         const dir = v.set(tgt.pos.x - e.pos.x, 0, tgt.pos.z - e.pos.z).normalize().clone();
-        for (let k = 1; k <= 6; k++) B.zone(e.pos.clone().addScaledVector(dir, k * 3.2), 2.6, 1.0 + k * 0.05, this.sigDmg(e, R.sig * 0.5), e, col, { knock: 12 });   // segments overlap: ~2 hit a standing hero
+        for (let k = 1; k <= 6; k++) B.zone(e.pos.clone().addScaledVector(dir, k * 3.2), 2.6, 1.0 + k * 0.05, this.sigDmg(e, R.sig * 0.3), e, col, { knock: 12 });   // segments overlap: ~2 hit a standing hero (≈ 0.6 × sig in total)
         this.game.caster.after(1.25, () => { if (e.alive) { e.pos.addScaledVector(dir, 14); e.pos.y = this.game.world.getHeight(e.pos.x, e.pos.z); } });
         break;
       }
@@ -182,7 +185,7 @@ export class BossRanks {
       }
       case 'starfall': {   // Eternal: five stars fall where the hero stands, one every 0.6 s — keep moving
         this.say(e, 'STARFALL — KEEP MOVING');
-        for (let k = 0; k < 5; k++) this.game.caster.after(k * 0.6, () => { if (e.alive && tgt.alive) B.zone(tgt.pos.clone(), 3.6, 1.1, this.sigDmg(e, R.sig * 0.35), e, col, { knock: 6 }); });
+        for (let k = 0; k < 5; k++) this.game.caster.after(k * 0.6, () => { if (e.alive && tgt.alive) B.zone(tgt.pos.clone(), 3.6, 1.1, this.sigDmg(e, R.sig * 0.25), e, col, { knock: 6 }); });
         break;
       }
       default: break;
