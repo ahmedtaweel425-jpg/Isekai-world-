@@ -15,6 +15,13 @@ ES modules need to be served over HTTP; opening `index.html` directly with `file
 - **Each world has its own slots.** Story & Survival has 3 manual slots and Creative Sandbox has 3 more. The pause menu shows which world you are in and only lists that world's slots. Saving over a used slot asks first.
 - **Saves know their world.** Autosaves, slots and exports now record the world mode, a format version and the time. Exports look like `{ game, format, mode, exportedAt, data }`.
 - **Safe loading and importing.** A save from the other world is blocked with a message instead of overwriting your current save. A broken or invalid file is rejected before anything changes. Before a load or import replaces your current save, the old one is kept as a backup in the browser.
+- **Strict file checks (Task 2).** Before anything is changed, an imported file must:
+  - name this game (`chrono-sovereign`);
+  - use a format version this game knows (a file made by a newer version is refused);
+  - say which world it belongs to;
+  - contain sensible data (level, gold, skills, inventory, party, position…).
+  
+  Files from other games, damaged files and broken JSON are rejected, and your save and backup stay exactly as they were. Data written by this game is never rejected for having extra fields.
 - **Older saves still work.** Slots and export files from before this fix don't say which world they came from. They're shown as **📦 Old** slots and can be loaded or imported into the current world after you confirm. The old slot is never changed, and is only removed if you delete it yourself. Old autosaves load as before.
 
 ## Expansion 8.1 — Two Character Looks

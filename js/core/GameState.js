@@ -15,6 +15,9 @@ export const SAVE_FORMAT = 4;
 export const GAME_ID = 'chrono-sovereign';
 export const MODE_NAME = { story: 'Story & Survival', creative: 'Creative Sandbox' };
 const MODES = ['story', 'creative'];
+const LEGACY_GAME_IDS = ['isekai-chronicles'];          // game id written by exports before the save fix
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const num = (v) => typeof v === 'number' && Number.isFinite(v);
 
 export const defaultProfile = () => ({
   name: 'Summoned Hero',
@@ -98,33 +101,104 @@ export class GameState {
     const data = JSON.parse(this.raw() || '{}');
     return JSON.stringify({ game: GAME_ID, format: SAVE_FORMAT, mode: this.worldMode, exportedAt: new Date().toISOString(), data }, null, 1);
   }
-  static validate(obj) {
-    const d = obj?.data || obj;
-    if (!d || typeof d !== 'object' || !d.profile || !d.progress || typeof d.progress.level !== 'number') throw new Error('Not a valid Chrono Sovereign save file.');
+  // ---- Save validation (Task 2) ------------------------------------------------------------------
+  // Checks the structure and types of one save's data (an autosave, a slot or an export's `data`).
+  // Only fields the game reads on load are checked; unknown extra fields are allowed so older and
+  // newer saves stay loadable. Throws a short, player-facing Error.
+  static checkData(d) {
+    const bad = (f) => { throw new Error(`This save file is damaged (${f}).`); };
+    if (!isObj(d) || !isObj(d.profile) || !isObj(d.progress)) throw new Error('Not a valid Chrono Sovereign save file.');
+    if (d.version !== undefined) {
+      if (!Number.isInteger(d.version) || d.version < 1) bad('version');
+      if (d.version > SAVE_FORMAT) throw new Error('This save was made by a newer version of the game and cannot be loaded here.');
+    }
+    if (d.worldMode !== undefined && !MODES.includes(d.worldMode)) bad('world mode');
+    if (d.savedAt !== undefined && !num(d.savedAt)) bad('save time');
+    const P = d.profile, D = defaultProfile();
+    for (const k of Object.keys(D)) if (P[k] !== undefined && typeof P[k] !== typeof D[k]) bad(`profile.${k}`);
+    const G = d.progress;
+    if (!Number.isInteger(G.level) || G.level < 1 || G.level > 100000) bad('progress.level');
+    for (const k of ['xp', 'gold', 'kills', 'playTime']) if (G[k] !== undefined && !num(G[k])) bad(`progress.${k}`);
+    if (G.unlocked !== undefined && !(Array.isArray(G.unlocked) && G.unlocked.every((x) => typeof x === 'string'))) bad('progress.unlocked');
+    for (const k of ['active', 'passive']) if (G[k] !== undefined && !(Array.isArray(G[k]) && G[k].length <= 16 && G[k].every((x) => x === null || typeof x === 'string'))) bad(`progress.${k}`);
+    if (G.ultimate !== undefined && G.ultimate !== null && typeof G.ultimate !== 'string') bad('progress.ultimate');
+    if (G.zeroStart !== undefined && typeof G.zeroStart !== 'boolean') bad('progress.zeroStart');
+    if (d.creative !== undefined && typeof d.creative !== 'boolean') bad('creative');
+    if (d.creativeOpts !== undefined && d.creativeOpts !== null && !isObj(d.creativeOpts)) bad('creativeOpts');
+    if (d.world !== undefined && d.world !== null && !(isObj(d.world) && [d.world.x, d.world.z].every((v) => v === undefined || v === null || num(v)) && (d.world.time === undefined || num(d.world.time)))) bad('world position');
+    for (const k of EXTRA) if (d[k] !== undefined && d[k] !== null && !isObj(d[k])) bad(k);
+    const I = d.inv;
+    if (I) {
+      if (I.items !== undefined && !(isObj(I.items) && Object.values(I.items).every(num))) bad('inventory items');
+      if (I.gear !== undefined && !(Array.isArray(I.gear) && I.gear.every((g) => isObj(g) && typeof g.uid === 'string' && (g.stats === undefined || isObj(g.stats))))) bad('inventory gear');
+      if (I.equip !== undefined && !(isObj(I.equip) && Object.values(I.equip).every((v) => typeof v === 'string'))) bad('equipment');
+    }
+    if (d.party) { for (const k of ['active', 'pets', 'heroes']) if (d.party[k] !== undefined && !Array.isArray(d.party[k])) bad(`party.${k}`); if (d.party.recruited !== undefined && !isObj(d.party.recruited)) bad('party.recruited'); }
+    if (d.guild) { for (const k of ['points', 'rank']) if (d.guild[k] !== undefined && !num(d.guild[k])) bad(`guild.${k}`); for (const k of ['active', 'board']) if (d.guild[k] !== undefined && !Array.isArray(d.guild[k])) bad(`guild.${k}`); }
     return d;
   }
-  // Which world a save belongs to: 'story' | 'creative' | null (legacy, unknown). Never guessed from the
-  // "creative" (God Mode) flag — a Story world can have God Mode on.
-  static modeOf(obj) {
-    const d = obj?.data || obj, a = obj?.data ? obj.mode : undefined, b = d?.worldMode;
-    for (const m of [a, b]) if (m !== undefined && !MODES.includes(m)) throw new Error('This save file has an unknown world mode.');
-    if (a && b && a !== b) throw new Error('This save file is damaged (its world mode does not match its data).');
-    return a || b || null;
+  // Which world a stored save (slot) belongs to: 'story' | 'creative' | null (unknown). Never guessed
+  // from the "creative" (God Mode) flag — a Story world can have God Mode on.
+  static modeOf(d) { if (d?.worldMode !== undefined && !MODES.includes(d.worldMode)) throw new Error('This save has an unknown world mode.'); return d?.worldMode || null; }
+  // Classify and fully check an imported file. Returns { data, mode, legacy }. Accepted shapes:
+  //  1. Current export  { game:'chrono-sovereign', format:1..SAVE_FORMAT (≥4), mode, exportedAt, data }
+  //  2. Pre-fix export  { game:'isekai-chronicles', exportedAt, data(version ≤ 3, no worldMode) }  → legacy
+  //  3. Bare pre-fix save object (version ≤ 3, no worldMode, no wrapper; the old importer took it) → legacy
+  // Anything else is rejected.
+  static parseFile(obj) {
+    const NOT = 'This is not a Chrono Sovereign save file.';
+    if (!isObj(obj)) throw new Error(NOT);
+    const wrapped = ['data', 'game', 'format', 'mode', 'exportedAt'].some((k) => k in obj);
+    if (wrapped) {
+      if (obj.format !== undefined || obj.game === GAME_ID || obj.mode !== undefined) {           // current format
+        if (obj.game === undefined) throw new Error('This save file has no game identifier, so it cannot be trusted.');
+        if (obj.game !== GAME_ID) throw new Error('This save file is from a different game.');
+        if (obj.format === undefined) throw new Error('This save file has no format version.');
+        if (!Number.isInteger(obj.format) || obj.format < 4) throw new Error('This save file has an unknown format version.');
+        if (obj.format > SAVE_FORMAT) throw new Error('This save was made by a newer version of the game and cannot be imported here.');
+        if (!MODES.includes(obj.mode)) throw new Error('This save file does not say which world it belongs to.');
+        if (typeof obj.exportedAt !== 'string' || Number.isNaN(Date.parse(obj.exportedAt))) throw new Error('This save file is damaged (export time).');
+        const d = GameState.checkData(obj.data);
+        if (d.version !== undefined && d.version > obj.format) throw new Error('This save file is damaged (version mismatch).');
+        if (d.worldMode !== undefined && d.worldMode !== obj.mode) throw new Error('This save file is damaged (its world mode does not match its data).');
+        return { data: d, mode: obj.mode, legacy: false };
+      }
+      if (LEGACY_GAME_IDS.includes(obj.game)) {                                                   // pre-fix export
+        const d = GameState.checkData(obj.data);
+        if ((d.version !== undefined && d.version > 3) || d.worldMode !== undefined) throw new Error('This save file is damaged (version mismatch).');
+        return { data: d, mode: null, legacy: true };
+      }
+      if (obj.game !== undefined) throw new Error('This save file is from a different game.');
+      throw new Error(NOT);
+    }
+    if (obj.worldMode !== undefined || (obj.version !== undefined && obj.version > 3)) {
+      throw new Error('This is raw browser save data, not an exported save file. Use ⬇ Export JSON to make one.');
+    }
+    return { data: GameState.checkData(obj), mode: null, legacy: true };                         // bare pre-fix save
   }
-  // Read and check a save file WITHOUT changing anything. Returns { data, mode, legacy, match }.
+  // Read and check a save file WITHOUT changing anything. Returns { data, mode, legacy, match, name, level }.
   inspectJSON(text) {
+    if (typeof text !== 'string' || !text.trim()) throw new Error('The file is empty.');
+    if (text.length > 20e6) throw new Error('The file is too large to be a save.');
     let obj; try { obj = JSON.parse(text); } catch { throw new Error('The file is not valid JSON.'); }
-    const data = GameState.validate(obj), mode = GameState.modeOf(obj);
-    return { data, mode, legacy: !mode, match: mode === this.worldMode, name: data.profile?.name || 'Hero', level: data.progress.level };
+    const { data, mode, legacy } = GameState.parseFile(obj);
+    return { data, mode, legacy, match: mode === this.worldMode, name: data.profile.name || 'Hero', level: data.progress.level };
   }
   // Write checked data into the CURRENT world's autosave. A save of the other mode is refused; a
-  // legacy save needs allowLegacy (the caller asked the player first). The replaced autosave is backed up.
+  // legacy save needs allowLegacy (the caller asked the player first). The replaced autosave is backed
+  // up first. All-or-nothing: if the browser refuses a write, the backup is put back as it was.
   _writeCurrent(data, mode, allowLegacy) {
     if (mode && mode !== this.worldMode) throw new Error(`This is a ${MODE_NAME[mode]} save. You are in ${MODE_NAME[this.worldMode]} — switch worlds from the title screen to use it.`);
     if (!mode && !allowLegacy) throw new Error('This save is from an older version and needs confirmation.');
     const out = JSON.stringify({ ...data, worldMode: this.worldMode });
-    const prev = this.raw(); if (prev) localStorage.setItem(BACKUP_KEY(this.worldMode), prev);
-    localStorage.setItem(this.key, out);
+    const BK = BACKUP_KEY(this.worldMode), prev = this.raw(), prevBackup = localStorage.getItem(BK);
+    try {
+      if (prev) localStorage.setItem(BK, prev);
+      localStorage.setItem(this.key, out);
+    } catch {
+      try { if (prev !== null) localStorage.setItem(this.key, prev); if (prevBackup !== null) localStorage.setItem(BK, prevBackup); else localStorage.removeItem(BK); } catch { /* ignore */ }
+      throw new Error('Not enough browser storage to load this save. Nothing was changed.');
+    }
   }
   importJSON(text, allowLegacy = false) { const r = this.inspectJSON(text); this._writeCurrent(r.data, r.mode, allowLegacy); return r.data; }
   static info(s, legacy = false) { return s ? { name: s.profile?.name, level: s.progress?.level, at: s.savedAt, kingdom: s.kingdom?.founded ? s.kingdom.name : null, tier: s.divine?.tier || 0, mode: legacy ? null : (s.worldMode || null), legacy } : null; }
@@ -136,12 +210,13 @@ export class GameState {
   }
   loadSlot(i) {
     const r = localStorage.getItem(SLOT_KEY(this.worldMode, i)); if (!r) return false;
-    const obj = JSON.parse(r), d = GameState.validate(obj); this._writeCurrent(d, GameState.modeOf(obj) || this.worldMode, false); return true;
+    let d; try { d = JSON.parse(r); } catch { throw new Error('This slot is damaged and cannot be loaded.'); }
+    GameState.checkData(d); this._writeCurrent(d, GameState.modeOf(d) || this.worldMode, false); return true;
   }
   deleteSlot(i) { localStorage.removeItem(SLOT_KEY(this.worldMode, i)); }
   // legacy (pre-fix) shared slots — read-only except an explicit, confirmed load or delete
   legacySlotInfo(i) { try { return GameState.info(JSON.parse(localStorage.getItem(LEGACY_SLOT_KEY(i))), true); } catch { return null; } }
-  loadLegacySlot(i) { const r = localStorage.getItem(LEGACY_SLOT_KEY(i)); if (!r) return false; const d = GameState.validate(JSON.parse(r)); this._writeCurrent(d, null, true); return true; }
+  loadLegacySlot(i) { const r = localStorage.getItem(LEGACY_SLOT_KEY(i)); if (!r) return false; let d; try { d = JSON.parse(r); } catch { throw new Error('This old slot is damaged and cannot be loaded.'); } GameState.checkData(d); this._writeCurrent(d, null, true); return true; }
   deleteLegacySlot(i) { localStorage.removeItem(LEGACY_SLOT_KEY(i)); }
   resetProgress() { this.progress = defaultProgress(); this.world = null; this.needsReset = true; }
   xpToNext(level = this.progress.level) { return Math.floor(80 * Math.pow(level, 1.45) + 40); }
