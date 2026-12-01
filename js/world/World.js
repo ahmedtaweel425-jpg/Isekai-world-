@@ -1,3 +1,4 @@
+import { levelMul } from '../progression/XpCurve.js';
 import * as THREE from 'three';
 import { HALF } from './Terrain.js';
 import { StatusEffects } from '../skills/StatusEffects.js';
@@ -214,7 +215,7 @@ export class World {
       const pl = this.game.player;
       const credit = src && (src.team === 'player');
       if (credit || target.lastHitBy?.team === 'player') {
-        pl.addXp(target.xpValue);
+        pl.addXp(Math.round(target.xpValue * levelMul(target.level || 1, pl.level)), target.isBoss || target.elite ? 'boss' : 'kill');
         pl.addGold(target.goldValue);
         this.game.inventory?.rollLoot(target.type, target.isBoss, target.level);
         pl.progress.kills++;

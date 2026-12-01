@@ -1,3 +1,4 @@
+import { xpUnit, TOME_KE, TOME_MAIN_KE, SRC_NAME } from './XpCurve.js';
 import { bus } from '../core/EventBus.js';
 import { Window } from '../ui/Window.js';
 import { SKILLS, SKILL_MAP, RARITY } from '../skills/SkillDatabase.js';
@@ -78,8 +79,8 @@ export class QuestTome {
     M('The Seal of Lv 820', 'Reach Lv 410 — half the Demon King\'s level — to face him in battle.', lvQ(410), 410);
     M('Fate of the Demon King', 'Slay the Demon King as a hero, absorb his core, or marry into his bloodline.', () => b(['hero', 'usurp', 'ally'].includes(F()?.d.route.demon)), 410);
     M('The Seal of Lv 960', 'Reach Lv 480 — half the Dragon Lord\'s level.', lvQ(480), 480);
-    M('Fate of the Dragon Lord', 'Ally with Aethelgard through Astrea, or challenge him on the Sky Realm.', () => b(F()?.d.route.dragon), 480);
-    M('The Four Gods Descend', 'Stand with the Dragon Lord and survive the Pantheon\'s wrath. Morgana + 3 artifacts can save the world.', () => b(F()?.d.route.gods), 500);
+    M('Fate of the Dragon Lord', 'Optional: ally with Aethelgard through Astrea, or challenge him on the Sky Realm. Earn his trust (Astrea ❤ 90 in your party) and he gifts his Heirloom artifact — slaying him also yields it.', () => b(F()?.d.route.dragon), 480);
+    M('The Four Gods Descend', 'Defeat all Four World Gods — challenge them at the Divine Pantheon (Trial of the Four Gods), or stand with the Dragon Lord and survive their wrath. Required for Tier 6 evolution.', () => b(F()?.d.route.gods || U.godsSlainAny?.()), 500);
     M('Celestia\'s Choice', 'Romance, reject or overthrow the Summoning Goddess.', () => b(F()?.d.route.goddess), 300);
     M('Write an Ending', 'Conclude the chronicle in 💞 › Epilogue.', () => [F()?.meta.endings.length || 0, 1], 30);
     M('Return by the Goddess\'s Hand', 'Use Chrono Regression after an ending.', () => [F()?.meta.loop || 0, 1], 30);
@@ -217,8 +218,8 @@ export class QuestTome {
   }
   reward(list) {
     const pl = this.game.player; let xp = 0, gold = 0;
-    for (const q of list) { xp += Math.round(10 + q.lv * 3 + (q.tab === 'main' ? 60 : 0)); gold += Math.round(5 + q.lv); }
-    pl.addXp(xp); pl.addGold(gold, true);
+    for (const q of list) { xp += Math.round(xpUnit(Math.max(q.lv, pl.level * 0.5)) * (q.tab === 'main' ? TOME_MAIN_KE : TOME_KE)); gold += Math.round(5 + q.lv); }
+    pl.addXp(xp, 'quest'); pl.addGold(gold, true);
     this.d.pins = this.d.pins.filter((id) => !this.d.done[id]);
     bus.emit('toast', { text: `✔ Quest complete: ${list[0].title}${list.length > 1 ? ` (+${list.length - 1} more)` : ''} · +${xp} XP · +${gold} gold`, cls: 'levelup' });
     this.game.audio?.play('levelup');
@@ -331,9 +332,17 @@ class TomeUI extends Window {
     const rows = (r.of || [r]).map((x) => { const [a, b] = U.prog(x), ok = U.met(x); return `<li style="color:${ok ? '#9be36a' : '#ffd0a0'}">${ok ? '✔' : '✖'} ${esc(U.text(x))} <span class="muted">(${Math.min(a, b).toLocaleString()}/${b.toLocaleString()})</span></li>`; }).join('');
     return `<div class="s"><b>Next: Tier ${tier + 1} — what is still missing</b><ul style="margin:4px 0 0 16px;padding:0">${rows}</ul></div>`;
   }
+  // Task 6.1: level progress + where the XP came from (kept compact for Mobile Lite)
+  levelBox() {
+    const g = this.game, pl = g.player, pr = pl.progress, need = g.state.xpToNext(), S = this.T.exp.d.xpx?.src || {};
+    const tot = Object.values(S).reduce((a, b) => a + b, 0) || 1;
+    const src = Object.entries(SRC_NAME).filter(([k]) => S[k]).map(([k, n]) => `<span style="white-space:nowrap">${n} ${Math.round(S[k] / tot * 100)}%</span>`).join(' · ');
+    const top = pr.level >= 1000;
+    return `<div class="evo-tier" style="margin-bottom:6px"><b>📈 Lv ${pr.level}${top ? ' — MAX' : ` → ${pr.level + 1}`}</b> <span class="muted">${top ? 'Level 1000 reached.' : `${Math.floor(pr.xp).toLocaleString()} / ${need.toLocaleString()} XP · ${Math.max(0, need - Math.floor(pr.xp)).toLocaleString()} to go`}</span><br><span class="muted" style="font-size:12px">XP earned by source: ${src || 'none yet'}. Bosses, dungeons, quests and exploration pay far more per minute than weak monsters; monsters well below your level pay little.</span></div>`;
+  }
   classes(B) {
     const T = this.T, U = T.U, pl = this.game.player, mine = pl.profile.classId;
-    B.innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:6px">Every class evolves on its own: hits with the class weapon, bosses and dungeons count only for the class you were playing. Artifacts are a shared collection. Your current class's next trial is broken down below.</div><div class="cards">${Object.keys(CLASSES).map((k) => {
+    B.innerHTML = this.levelBox() + `<div class="muted" style="font-size:12px;margin-bottom:6px">Every class evolves on its own: hits with the class weapon, bosses and dungeons count only for the class you were playing. Artifacts are a shared collection. Your current class's next trial is broken down below.</div><div class="cards">${Object.keys(CLASSES).map((k) => {
       const C = CLASSES[k], E = EVOLUTION[k], S = C.stats || {}, ev = U.d.evo[k] || 0;
       const curT = this.T.exp.evo6?.tier(k) ?? ev;
       const extra = (i) => (i === 1 ? ` · adds ${E.skills.map((id) => SKILL_MAP.get(id)?.name).join(', ')}` : i === 2 ? ` · ultimate ${SKILL_MAP.get(E.ult)?.name || '—'}` : i >= 4 ? ` · signature ${SKILL_MAP.get(SIG[k]?.[i - 4])?.name || '—'}` : '');

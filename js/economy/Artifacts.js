@@ -72,7 +72,7 @@ const ORD = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 export function sourceText(id) {
   const h = HOME[id] || '', [k, v] = h.split(':');
   if (k === 'boss') { const M = MINI_BOSSES.find((m) => m.id === v), W = WORLD_BOSSES.find((w) => w.id === v); return M ? `First victory over the mini-boss ${M.name}` : W ? `First victory over the world boss ${W.name.split(',')[0]}` : v; }
-  if (k === 'fate') return 'Slay the Dragon Lord Aethelgard — or, on the Dragon Alliance route, defeat all Four Gods';
+  if (k === 'fate') return 'Two paths, one relic: earn the Dragon Lord\'s trust (Astrea ❤ 90 in your party) and he gifts it — or defeat him in battle. Obtainable once';
   if (k === 'dungeon' && v.startsWith('abyss')) { const A = ABYSS.find((x) => x.id === v); return `Clear ${A?.name || v} (Lv ${A?.level ?? '?'})`; }
   if (k === 'dungeon') { const D = DUNGEONS.find((x) => x.id === v); return `Clear the dungeon ${D?.name || v} (Lv ${D?.level ?? '?'})`; }
   if (k === 'redgate') return `Clear your ${ORD[+v - 1]} Red Gate (they tear open at random across Astraea)`;
@@ -110,6 +110,7 @@ export class ArtifactSystem {
   onSource(kind, id) {
     const why = { boss: 'FIRST VICTORY SPOILS', dungeon: id === 'redgate' ? 'RED GATE CLEARED' : String(id).startsWith('abyss') ? 'FROM THE ABYSS' : 'GUARDIAN\'S HOARD', vault: 'NOBLE VAULT OPENED', ruin: 'ANCIENT RELIQUARY', academy: 'FORBIDDEN SUB-VAULT', fate: 'A FATE FULFILLED' }[kind];
     if (kind === 'dungeon' && id === 'redgate') { this.d.redgates = (this.d.redgates || 0) + 1; const a = HOME_OF[`redgate:${Math.min(6, this.d.redgates)}`] || POOL_NEXT(this.d.owned, ['art15', 'art16', 'art17', 'art18', 'art19', 'art20']); return this.give(ART_MAP.get(a), why); }
+    if (kind === 'boss' && id === 'fate_dragonlord') { kind = 'fate'; id = 'dragon'; }   // Path B: victory over the Dragon Lord
     const home = HOME_OF[`${kind}:${id}`];
     if (home) { if (!this.d.owned.includes(home)) return this.give(ART_MAP.get(home), why); return false; }
     // sources without their own artifact: the next missing one of their pool, once per source
@@ -184,7 +185,7 @@ export class ArtifactSystem {
   update(dt) {
     const g = this.game, pl = g.player, W = g.world;
     this.fateT = (this.fateT || 0) - dt;
-    if (this.fateT <= 0) { this.fateT = 2; if (!this.d.owned.includes(HOME_OF['fate:dragon']) && this.exp.unlocks?.dragonDone?.()) this.onSource('fate', 'dragon'); }
+    if (this.fateT <= 0) { this.fateT = 2; if (!this.d.owned.includes(HOME_OF['fate:dragon']) && ['hero', 'usurp'].includes(this.exp.fates?.d.route.dragon)) this.onSource('fate', 'dragon'); }
     for (const k in this.cds) this.cds[k] -= dt;
     if (!pl.alive) return;
     if (this.cds.barrier <= 0 && pl.hp < pl.maxHp * 0.3) for (const a of this.has('barrier')) { this.cds.barrier = 60; pl.shield = Math.max(pl.shield || 0, pl.maxHp * a.v); g.fx.ring(pl.pos, 0x9ae8ff, 4, 0.6); break; }

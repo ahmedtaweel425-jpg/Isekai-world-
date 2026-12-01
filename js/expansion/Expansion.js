@@ -21,6 +21,7 @@ import { Squad } from '../character/Squad.js';
 import { Fates } from '../story/Fates.js';
 import { LevelSystem } from '../core/LevelCap.js';
 import { BossRanks } from '../world/BossRanks.js';
+import { XpSystem, xpUnit } from '../progression/XpCurve.js';
 import { Academy } from '../story/Academy.js';
 import { WorldRules } from '../world/WorldRules.js';
 import { AnimeCombat } from '../combat/AnimeCombat.js';
@@ -105,6 +106,7 @@ export class Expansion {
     this.sheathe = new Sheathe(game, this);            // Patch 7.5: draw / sheathe weapon (R)
     this.chapters = new StoryChapters(game, this);     // Patch 7.5: 28-chapter branching main story
     this.deepLook = new DeepCreator(game, this);       // Expansion 8: deep 3D character creator + Randomize
+    this.xp = new XpSystem(game, this);                // Task 6.1: XP curve, sources & breakdown
     this.ranks = new BossRanks(game, this);            // Task 6: boss ranks (Ferocious → Eternal), rank combat & rewards
     this.evo6 = new Evolution6(game, this);            // Expansion 8: 6-tier class evolutions to Lv 1000
     this.models = new ModelLook(game, this);           // Expansion 8.1: Smooth Procedural / 3D Models look switch
@@ -120,7 +122,8 @@ export class Expansion {
       else if (e.code === 'KeyL') this.game.ui.openWin(this.artifacts.ui, 'equip');
     });
     this.install();
-    this.guardVitals();                                // Task 4: keep HP/MP % through the whole recalc chain (installed last)
+    this.guardVitals();
+    this.xp.wrap();                                    // Task 6.1: outermost addXp(v, source) wrapper                                // Task 4: keep HP/MP % through the whole recalc chain (installed last)
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -272,7 +275,7 @@ export class Expansion {
     this.residents.update(dt);
     this.cityLife.update(dt);
     this.legion.update(dt); this.royal.update(dt); this.factions.update(dt); this.classes.update();
-    this.artifacts.update(dt); this.combat.update(dt); this.squad.update(); this.fates.update(dt); this.levels.update(dt); this.academy.update(dt); this.rules.update(dt); this.combat5.update(dt); this.sound.update(dt); this.unlocks.update(dt); this.tome.update(dt); this.origins.update(); this.sheathe.update(); this.chapters.update(dt); this.evo6.update(dt); this.models.update(dt); this.ranks.update(dt);
+    this.artifacts.update(dt); this.combat.update(dt); this.squad.update(); this.fates.update(dt); this.levels.update(dt); this.academy.update(dt); this.rules.update(dt); this.combat5.update(dt); this.sound.update(dt); this.unlocks.update(dt); this.tome.update(dt); this.origins.update(); this.sheathe.update(); this.chapters.update(dt); this.evo6.update(dt); this.models.update(dt); this.ranks.update(dt); this.xp.update(dt);
     this.cities.update(dt, g.elapsed);
     if (this.buff > 0) this.buff -= dt;
     // chrono snapshots: only in calm moments, never while a boss is near
@@ -344,7 +347,7 @@ export class Expansion {
     g.audio?.play('explosion');
     this.crater(at, 4);
     const gold = Math.round((25 + pl.level * 12) * this.threat.rew);
-    g.world.interactables.push({ pos: at.clone(), r: 4, label: 'Collect Star Fragment', kind: 'event', cond: () => !this._took?.has(at), action: () => { (this._took ||= new Set()).add(at); pl.addGold(gold); pl.addXp(20 + pl.level * 4); bus.emit('toast', { text: `🌠 Star Fragment: +${gold} gold!` }); } });
+    g.world.interactables.push({ pos: at.clone(), r: 4, label: 'Collect Star Fragment', kind: 'event', cond: () => !this._took?.has(at), action: () => { (this._took ||= new Set()).add(at); pl.addGold(gold); pl.addXp(xpUnit(pl.level) * 2, 'explore'); bus.emit('toast', { text: `🌠 Star Fragment: +${gold} gold!` }); } });
     bus.emit('toast', { text: '☄ Event: A falling star crashed nearby!' });
   }
   crater(pos, r) {

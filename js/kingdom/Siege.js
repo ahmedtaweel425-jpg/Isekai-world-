@@ -1,3 +1,4 @@
+import { xpUnit } from '../progression/XpCurve.js';
 import * as THREE from 'three';
 import { bus } from '../core/EventBus.js';
 import { REGIONS } from '../world/Regions.js';
@@ -163,7 +164,7 @@ export class Siege {
       const reward = 600 * this.waves;
       if (K.founded) { K.d.treasury += reward; K.d.morale = Math.min(100, K.d.morale + 15); K.log(`Siege repelled! +${reward} treasury.`); }
       g.player.addGold(reward * (K.founded ? 0.5 : 1));
-      g.player.addXp(400 * this.waves);
+      g.player.addXp(xpUnit(g.player.level) * 2 * this.waves, 'event');
       g.guild.addPoints(60 * this.waves);
       g.inventory.add(pick(['elixir', 'phoenix', 'adamantite', 'dragon_scale']), 1);
       bus.emit('toast', { text: `🏆 SIEGE REPELLED! The realm celebrates. (+${reward} gold)`, cls: 'levelup' });

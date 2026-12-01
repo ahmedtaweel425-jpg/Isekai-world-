@@ -9,6 +9,9 @@ import { MeshKit } from '../character/CharacterBuilder.js';
 import { findSpot } from '../world/Townscape.js';
 import { reqFor, LORE_LEVELS } from '../core/LevelCap.js';
 import { HEROINES, HEROINE_KEYS, CORE8, FOUR_GODS, REACTIONS, ARCS } from './HeroineData.js';
+// Task 6.1: the Dragon Lord's trust is measured through his daughter Astrea (the existing heroine bond)
+export const DRAGON_TRUST = 90;
+const HEIRLOOM = 'art42';
 
 // ================================================================================================
 // Expansion Update 4 — Heroines & Fates.
@@ -371,7 +374,8 @@ export class Fates {
   dragonDialog(orig) {
     const g = this.game, D = g.ui.dialog, R = this.d.route, A = this.d.h.astrea, cG = this.creative;
     const who = { name: 'Aethelgard, the Eternal Dragon Lord', sub: 'Endgame Confrontation', icon: '🐉' };
-    if (R.dragon) return D.show(who, R.dragon === 'ally' ? `My daughter chose you, ${this.heroName()}. ${R.gods ? 'The gods have answered.' : 'The Four Gods will not forgive this.'}` : 'Only the wind remembers the Dragon Lord now.', [{ label: '📜 Ancient counsel', fn: () => orig() }]);
+    const gift = this.heirloomOpt();
+    if (R.dragon) return D.show(who, R.dragon === 'ally' ? `My daughter chose you, ${this.heroName()}. ${R.gods ? 'The gods have answered.' : 'The Four Gods will not forgive this.'}` : 'Only the wind remembers the Dragon Lord now.', [...(R.dragon === 'ally' && gift ? [gift] : []), { label: '📜 Ancient counsel', fn: () => orig() }]);
     const allyOk = cG || (A.rec && A.aff >= 80) || this.d.flags.astreaBlack;
     D.show(who, `Little ${this.heroName()}. ${A.met ? `Astrea ${A.aff >= 60 ? 'will not stop talking about you — in private' : 'finds you tolerable'}.` : 'My daughter Astrea waits on the archipelago.'}<br><br>Stand with my bloodline and the Four Gods will descend to end us both. Or raise your blade against me — and claim the <b>Dragon Core</b> if you can.`, [
       { label: allyOk ? '🐉 Ally with the Dragon Lord & marry Astrea' : '🐉 Ally & marry Astrea (needs Astrea ❤ 80 in your party)', cls: 'gold', disabled: !allyOk, fn: () => {
@@ -385,8 +389,48 @@ export class Fates {
         const e = this.spawnNear('dragon', def, { kind: 'dragon' }, 30); if (e) bus.emit('bossIntro', { name: def.name, title: def.title, color: '#9ae8ff' });
         this.ep('Wings Over the Sea of Clouds: {hero} vs. the Dragon Lord', ARCS.dragon);
       } },
+      ...(gift ? [gift] : []),
       { label: '📜 Ancient counsel', fn: () => orig() },
     ]);
+  }
+  // Path A — trust: Astrea ❤ DRAGON_TRUST in your party. The same unique artifact a victory over him grants (Path B).
+  heirloomOpt() {
+    const g = this.game, A = this.d.h.astrea, Ar = this.exp.artifacts;
+    if (!Ar || Ar.d.owned.includes(HEIRLOOM) || ['hero', 'usurp'].includes(this.d.route.dragon)) return null;
+    const ok = this.creative || (A.rec && A.aff >= DRAGON_TRUST);
+    return { label: ok ? '💠 Receive the Dragon Lord\'s Heirloom (he trusts you)' : `🔒 Dragon Lord's Heirloom — his trust: Astrea ❤ ${Math.floor(A.aff)}/${DRAGON_TRUST}${A.rec ? '' : ', recruit her'}`, cls: 'gold', disabled: !ok,
+      fn: () => { g.ui.closeAll(); if (Ar.onSource('fate', 'dragon')) { this.d.flags.dragonGift = true; this.ep('The Dragon Lord\'s Heirloom', ARCS.dragon, 'Aethelgard entrusts {hero} with a relic of his hoard — no blood spilled.'); } } };
+  }
+  // ---- Task 6.1 · Trial of the Four Gods (Divine Pantheon). Open to every hero on every route; no story consequences.
+  trialDialog() {
+    const g = this.game, U = this.exp.unlocks, c = g.player.profile.classId, n = U?.godsSlain(c) || 0;
+    const busy = this.trial || this.d.flags.gods;
+    g.ui.dialog.show({ name: 'Trial of the Four Gods', sub: 'Divine Pantheon · ✦✦✦ Eternal', icon: '⚡' },
+      `Solaria, Kragmor, Sylvaine and Morthis will test you themselves — ${g.edition?.key === 'mobile' ? 'one at a time' : 'two at a time'}, until all four fall or you do.<br><br>As a <b>${g.player.cls?.name || c}</b> you have defeated <b>${n}/4</b> of them. Defeating all four as one class is required for <b>Tier 6</b> evolution. The Dragon Lord is optional.<br><span class="muted">Leaving the Pantheon or falling ends the trial; gods already defeated stay recorded.</span>`,
+      [{ label: busy ? 'The gods are already here' : '⚡ Begin the Trial', cls: 'danger', disabled: !!busy, fn: () => { g.ui.closeAll(); this.startTrial(); } }]);
+  }
+  startTrial() {
+    const g = this.game; if (this.trial || this.d.flags.gods) return;
+    this.trial = { slain: [], at: g.player.pos.clone() }; this.trialEnts = [];
+    this.exp.banner('⚡ TRIAL OF THE FOUR GODS ⚡', 'SOLARIA · KRAGMOR · SYLVAINE · MORTHIS', '#ffd36a'); g.rig.addShake(0.6);
+    this.spawnTrialWave();
+  }
+  spawnTrialWave() {
+    const T = this.trial; if (!T) return;
+    const pend = FOUR_GODS.filter((x) => !T.slain.includes(x.key)).slice(0, this.game.edition?.key === 'mobile' ? 1 : 2);
+    this.trialEnts = pend.map((x, i) => {
+      const def = this.bossDef('fate_' + x.key, x.name, x.title, x.skills, x.el, 2, 1); def.phaseNames = ['Divine Descent', 'Wrath of Heaven'];
+      const e = this.spawnNear(x.key, def, { kind: 'godTrial', key: x.key }, 22, i ? 0.8 : -0.8);
+      if (e) bus.emit('bossIntro', { name: x.name, title: x.title, color: '#ffd36a' });
+      return e;
+    }).filter(Boolean);
+  }
+  endTrial(won) {
+    for (const e of this.trialEnts || []) if (e.alive) { e.alive = false; e.removeMe = true; }
+    this.trial = null; this.trialEnts = [];
+    if (won) { this.d.flags.godTrial = (this.d.flags.godTrial || 0) + 1; this.exp.banner('✦ THE PANTHEON BOWS ✦', 'ALL FOUR WORLD GODS DEFEATED', '#ffd36a'); this.ep('Trial of the Four Gods: {hero} Stands Above Heaven', ARCS.gods); }
+    else bus.emit('toast', { text: '⚡ The gods withdraw. Defeated gods stay recorded — return to the Pantheon to finish the trial.', color: '#ffd36a' });
+    this.game.state.save();
   }
   startGods() {
     const g = this.game;
@@ -445,6 +489,13 @@ export class Fates {
   onKill(e) {
     const T = e.fateTag;
     if (T?.kind === 'heroine') { setTimeout(() => { e.removeMe = true; }, 4000); return this.bossDefeated(T.k, T); }   // her dark shell fades away
+    if (T?.kind === 'godTrial') {
+      const X = this.trial; if (!X) return;
+      X.slain.push(T.key);
+      if (X.slain.length >= 4) setTimeout(() => this.endTrial(true), 1500);
+      else if (!this.trialEnts.some((x) => x.alive && x !== e)) setTimeout(() => this.spawnTrialWave(), 3000);
+      return;
+    }
     if (T?.kind === 'god') {
       const G = this.d.flags.gods; if (!G) return;
       G.slain.push(T.key); this.ep(`Fall of ${ENEMY_TYPES[T.key].name}`, ARCS.gods);
@@ -503,6 +554,7 @@ export class Fates {
   }
   update(dt) {
     const g = this.game;
+    if (this.trial && (!g.player.alive || g.player.pos.distanceTo(this.trial.at) > 160)) this.endTrial(false);   // Task 6.1: fall or leave → the gods withdraw
     if (g.mode !== 'play') return;
     this.d.clock += dt;
     if (!this.meta.epN) { this.ep('I Was Summoned to Another World as {hero}!?', ARCS.summon, `{hero} awakens in Astraea, drawn across the void by the Summoning Goddess.`); this.anchor('summon', 'Summoning Day'); }

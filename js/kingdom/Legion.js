@@ -1,3 +1,4 @@
+import { xpUnit } from '../progression/XpCurve.js';
 import * as THREE from 'three';
 import { MeshKit, SHARED } from '../character/CharacterBuilder.js';
 import { buildDragon } from '../world/MonsterModels.js';
@@ -197,7 +198,7 @@ export class Legion {
     if (A.general?.alive) A.general.removeMe = true;
     if (win) {
       const gold = 800 + pl.level * 120;
-      pl.addGold(gold); pl.addXp(600 + pl.level * 80);
+      pl.addGold(gold); pl.addXp(xpUnit(pl.level) * 15, 'event');
       g.expansion?.banner('🏆 VICTORY', why === 'general' ? 'THE ENEMY GENERAL HAS FALLEN — THE LEGION ROUTS' : 'THE ENEMY LEGION IS BROKEN', '#ffd36a');
       bus.emit('toast', { text: `🏆 Victory! +${gold} gold`, cls: 'levelup' });
     } else g.expansion?.banner(why === 'retreated' ? '🏳 RETREAT' : '☠ DEFEAT', why === 'retreated' ? 'YOUR LEGION FALLS BACK' : 'YOUR LEGION HAS BEEN BROKEN', '#ff6070');

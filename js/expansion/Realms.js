@@ -167,6 +167,8 @@ export class Realms {
       this.anims.push((dt, t) => { orb.position.y = PANTHEON.y + 14 + Math.sin(t + i) * 0.6; });
       g.world.interactables.push({ pos: new THREE.Vector3(x, PANTHEON.y, z), r: 6, label: `Commune with ${God.name.split(',')[0]}`, kind: 'god', action: () => g.ui.dialog.show({ name: God.name, sub: 'World God · Divine Pantheon', icon: '✦' }, God.text, []) });
     });
+    // Task 6.1: the Trial of the Four Gods (Tier 6) — the central altar, open on every route
+    g.world.interactables.push({ pos: new THREE.Vector3(PANTHEON.x, PANTHEON.y, PANTHEON.z), r: 7, label: '⚡ Trial of the Four Gods (Tier 6)', kind: 'god', action: () => this.exp.fates?.trialDialog() });
     this.gate(new THREE.Vector3(SKY.x + 20, SKY.y, SKY.z - 2), 0xc8a0ff, 'Warp Gate → Divine Pantheon & Astral Void', () => {
       if (this.locked('pantheon')) { bus.emit('toast', { text: `🔒 Only those of Lv ${REQ.pantheon}+ may stand before the World Gods.` }); return; }
       this.warp(PANTHEON.x, PANTHEON.y + 0.5, PANTHEON.z + 10, '✦ DIVINE PANTHEON', 'THE ASTRAL VOID', 0xc8a0ff);

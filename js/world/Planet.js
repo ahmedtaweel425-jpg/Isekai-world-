@@ -191,7 +191,7 @@ export class Planet {
       if (y < 2) continue;
       const t = types[Math.floor(Math.random() * types.length)];
       const cnt = t === 'wolf' || t === 'orc' ? 3 : 1;
-      for (let i = 0; i < cnt; i++) g.spawner.spawnEnemy(t, new THREE.Vector3(x + i * 2, y, z + i), base + Math.floor(Math.random() * 30) + Math.max(0, pl.level - base) * 0.5 | 0);
+      for (let i = 0; i < cnt; i++) g.spawner.spawnEnemy(t, new THREE.Vector3(x + i * 2, y, z + i), base + Math.floor(Math.random() * 30) + Math.max(0, pl.level - base) * 0.8 | 0);   // Task 6.1: frontier monsters keep pace (was ×0.5)
       return;
     }
   }

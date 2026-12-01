@@ -1,3 +1,4 @@
+import { xpUnit, GUILD_KE } from '../progression/XpCurve.js';
 import * as THREE from 'three';
 import { Entity } from '../world/Entity.js';
 import { buildCharacter, MeshKit } from '../character/CharacterBuilder.js';
@@ -167,7 +168,7 @@ export class Guild {
     const R = this.d.rank;
     const lvl = Math.max(1, this.game.player?.level || 1);
     const roll = Math.random();
-    const reward = (mul) => ({ gold: Math.round((60 + R * 90 + lvl * 12) * mul), pts: Math.round((20 + R * 25) * mul), xp: Math.round((50 + lvl * 25) * mul) });
+    const reward = (mul) => ({ gold: Math.round((60 + R * 90 + lvl * 12) * mul), pts: Math.round((20 + R * 25) * mul), xp: Math.round(xpUnit(lvl) * GUILD_KE * mul) });
     let q;
     if (roll < 0.36) {
       const pool = KILL_TARGETS.filter((k) => k.r <= R + 1);
@@ -239,7 +240,7 @@ export class Guild {
     this.d.active = this.d.active.filter((x) => x !== q);
     const edictMul = this.game.kingdom?.edictActive('freepass') ? 1.5 : 1;
     this.game.player.addGold(q.gold);
-    this.game.player.addXp(q.xp);
+    this.game.player.addXp(q.xp, 'quest');
     this.addPoints(Math.round(q.pts * edictMul));
     this.d.completed++;
     if (Math.random() < 0.4) this.game.inventory.add(pick(['potion_hp', 'hi_potion', 'taming_charm', 'potion_mp']), 1);

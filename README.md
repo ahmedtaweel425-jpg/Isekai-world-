@@ -11,6 +11,12 @@ python3 -m http.server 8000      # any static server works
 ```
 ES modules need to be served over HTTP; opening `index.html` directly with `file://` won't work. Three.js r160 is bundled in `vendor/` so the game runs offline; if that copy is missing, it loads from the jsDelivr CDN instead.
 
+## Balance, Evolution & Leveling (Task 6.1)
+- **Leveling 1 → 1000** needs about 65,000 standard-monster kills' worth of XP (was about 244,000; about 310,000–434,000 real kills). Bosses, dungeons, Guild quests, the Quest Tome, exploration and events now pay XP that scales with your level. Monsters far below you pay little. The Quest Tome ▸ Classes shows your XP to the next level and where your XP came from.
+- **Boss ranks:** fights get longer by about 1.35× per rank (35 → 160 hits). Higher ranks are deadlier through mechanics, not HP: enrage, fields, phase breaks, barriers, Royal Decrees, Starfall and Eternal Judgment. Every rank has telegraphs, EXPOSED windows after big attacks, and per-hit caps, so no boss can one-shot you from full HP.
+- **Tier 5:** defeat 3 different Sovereign-rank or stronger bosses as the class. The Demon King is optional. **Tier 6:** defeat all Four World Gods as the class, either in the Trial of the Four Gods at the Divine Pantheon or in the Dragon Alliance war. The Dragon Lord is optional.
+- **Dragon Lord's Heirloom:** earn his trust (Astrea ❤ 90 in your party) and he gifts it, or defeat him. It is obtainable once.
+
 ## Progression, Weapons, Artifacts & Boss Ranks (Task 6)
 - **Every class evolves on its own.** Each class keeps its own evolution tier and its own trial records:
   - hits landed with that class's weapon;

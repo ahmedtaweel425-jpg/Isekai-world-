@@ -1,3 +1,4 @@
+import { xpUnit } from '../progression/XpCurve.js';
 import * as THREE from 'three';
 import { ENEMY_TYPES } from './Enemy.js';
 import { Ally } from './Allies.js';
@@ -99,7 +100,7 @@ export class Tournament {
       if (A.mode === 'duel' && A.idx === this.d.duel) this.d.duel = Math.min(CHAMPIONS.length, this.d.duel + 1);
       if (A.mode === 'team' && A.idx === this.d.team) this.d.team = Math.min(TEAMS.length, this.d.team + 1);
       const gold = 400 + A.idx * 350;
-      pl.addGold(gold); pl.addXp(300 + A.idx * 200); g.guild.addPoints(25 + A.idx * 10);
+      pl.addGold(gold); pl.addXp(xpUnit(pl.level) * (4 + 2 * A.idx), 'event'); g.guild.addPoints(25 + A.idx * 10);
       if (A.idx >= 3) g.inventory.add(pick(['elixir', 'phoenix', 'dragon_scale']), 1);
       if ((A.mode === 'duel' && this.d.duel === CHAMPIONS.length) || (A.mode === 'team' && this.d.team === TEAMS.length)) pl.learnRandomSkill(1, { isBoss: true });
       bus.emit('bossIntro', { name: 'VICTORY!', title: `+${pts} Tournament Points · +${gold} gold${before !== this.rankName ? ` · NEW RANK: ${this.rankName}` : ''}`, color: '#ffd36a' });

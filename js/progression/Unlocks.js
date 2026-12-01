@@ -27,6 +27,7 @@ export const ARCH_NAME = { blade: 'Sword, Katana or Scythe', spear: 'Spear', hea
 const WPN_NAME = { sword: 'Sword', katana: 'Katana', scythe: 'Scythe', spear: 'Spear', greatsword: 'Greatsword', hammer: 'Hammer', daggers: 'Twin Daggers', bow: 'Bow', staff: 'Staff' };
 const KILL_OF_EL = { fire: 'imp', ice: 'wolf', lightning: 'griffin', wind: 'griffin', earth: 'golem', nature: 'slime', holy: 'skeleton', shadow: 'darkmage', blood: 'orc', plasma: 'golem', soul: 'skeleton', gravity: 'golem', spatial: 'wyvern', time: 'darkmage', void: 'demon_soldier', chaos: 'demon_soldier' };
 const MON_NAME = { slime: 'Slimes', goblin: 'Goblins', wolf: 'Wolves', griffin: 'Griffins', golem: 'Golems', darkmage: 'Abyssal Cultists', skeleton: 'Skeleton Knights', orc: 'Orcs', imp: 'Imps', wyvern: 'Wyverns', demon_soldier: 'Demon Legionnaires', elf_ranger: 'Sylvan Rangers', royal_knight: 'Aurelian Knights' };
+export const GOD_IDS = ['fate_god_solaria', 'fate_god_kragmor', 'fate_god_sylvaine', 'fate_god_morthis'];
 export const monName = (t) => MON_NAME[t] || t;
 const DSORT = () => [...DUNGEONS].sort((a, b) => a.level - b.level);
 const BOSS_LIST = [...MINI_BOSSES.map((m) => ({ id: m.id, name: m.name, lv: 20 })), ...WORLD_BOSSES.map((w) => ({ id: w.id, name: w.name.split(',')[0], lv: w.id === 'wb_demonlord' ? 820 : 60 }))];
@@ -121,6 +122,8 @@ export class Unlocks {
   hookClassRecords() {
     const g = this.game, pl = g.player;
     if (!this.d.clsMigrated) this.migrateClassRecords();
+    // Task 6.1: saves that already won the Four Gods war (route.gods) credit the four gods to the class played now, once
+    if (!this.d.godsMigrated) { const R = this.exp.fates?.d.route; if (R && ['survival', 'destruction'].includes(R.gods)) { const r = this.cp(pl.profile.classId); for (const id of GOD_IDS) r.bosses[id] = 'eternal'; } this.d.godsMigrated = 1; }
     bus.on('bossRankKill', ({ id, rank }) => { const r = this.cp(pl.profile.classId); if (!(id in r.bosses) || RANK_IDX[rank] > RANK_IDX[r.bosses[id]]) r.bosses[id] = rank; });
     const G = g.guild, dc = G.onDungeonCleared.bind(G);
     G.onDungeonCleared = (id) => { dc(id); if (id !== 'redgate') { const lv = g.dungeon?.active?.level ?? dungeonLevel(id); const r = this.cp(pl.profile.classId); r.dungeons[id] = Math.max(r.dungeons[id] || 0, lv); } };
@@ -143,6 +146,9 @@ export class Unlocks {
     if (M) { const lv = this.game.bosses?.levelFor?.(M.x, M.z, 3) ?? 10; return ELITE_CUTS_BAND(lv); }
     return 'ferocious';
   }
+  // Task 6.1: the Four World Gods, defeated as class c (Pantheon trial or the Dragon Alliance war)
+  godsSlain(c) { const b = this.cp(c).bosses; return GOD_IDS.filter((id) => id in b).length; }
+  godsSlainAny() { return Object.keys(this.d.cls || {}).some((c) => this.godsSlain(c) >= 4); }
   bossCount(c, minRank) { const r = this.cp(c); return Object.values(r.bosses).filter((k) => RANK_IDX[k] >= RANK_IDX[minRank]).length; }
   dungeonCount(c, lv) { return Object.values(this.cp(c).dungeons).filter((v) => v >= lv).length; }
   artCount(minRank) { const own = new Set(this.exp.artifacts?.d.owned || []); return ARTIFACTS.filter((a) => own.has(a.id) && (!minRank || ART_RK[a.rank] >= ART_RK[minRank])).length; }
@@ -164,12 +170,13 @@ export class Unlocks {
       case 'cboss': return this.bossCount(r.c, r.rank) >= r.n;
       case 'cbossid': return r.id in this.cp(r.c).bosses;
       case 'cdungeon': return this.dungeonCount(r.c, r.lv) >= r.n;
+      case 'gods4': return this.godsSlain(r.c) >= 4;
       case 'artr': return this.artCount(r.rank) >= r.n;
       case 'tier': return (this.d.evo[r.c || g.player.profile.classId] || 0) >= r.v;
       case 'kills': return this.c('k:' + r.mon) >= r.n;
       case 'dungeon': return !!st.dungeons?.cleared?.[r.id];
       case 'dcount': return Object.keys(st.dungeons?.cleared || {}).length >= r.n;
-      case 'boss': return r.id === 'fate_dragonlord' ? this.dragonDone() : !!g.bosses?.d.slain[r.id];
+      case 'boss': return r.id === 'fate_dragonlord' ? this.dragonDone() || this.godsSlainAny() : !!g.bosses?.d.slain[r.id];
       case 'wboss': return WORLD_BOSSES.filter((w) => g.bosses?.d.slain[w.id]).length >= r.n;
       case 'art': return this.artCount() >= r.n;
       case 'bond': { const s = F?.d.h[r.k]; return !!s && (r.persona ? s.persona : s.stage >= r.s); }
@@ -190,6 +197,7 @@ export class Unlocks {
       case 'cboss': return [this.bossCount(r.c, r.rank), r.n];
       case 'cbossid': return [r.id in this.cp(r.c).bosses ? 1 : 0, 1];
       case 'cdungeon': return [this.dungeonCount(r.c, r.lv), r.n];
+      case 'gods4': return [this.godsSlain(r.c), 4];
       case 'artr': return [this.artCount(r.rank), r.n];
       case 'tier': return [Math.min(r.v, this.d.evo[r.c || this.game.player.profile.classId] || 0), r.v];
       case 'kills': return [this.c('k:' + r.mon), r.n];
@@ -211,15 +219,16 @@ export class Unlocks {
       case 'lv': return `Reach Lv ${r.v}`;
       case 'combo': return `Land ${r.n.toLocaleString()} hits with a ${ARCH_NAME[r.arch]}`;
       case 'chits': { const w = CLASSES[r.c]?.weapon, fam = ARCH_NAME[classArch(r.c)], own = WPN_NAME[w]; return `Land ${r.n.toLocaleString()} hits as a ${CLASSES[r.c]?.name || r.c} wielding your ${own}${fam !== own ? ` (any ${fam})` : ''} — attacks, skills and lingering damage count`; }
-      case 'cboss': { const R = rankByKey(r.rank); return `Defeat ${r.n} different ${R.icon} ${R.name}-rank${r.rank === 'eternal' ? '' : ' or stronger'} boss${r.n > 1 ? 'es' : ''} as a ${CLASSES[r.c]?.name || r.c}`; }
+      case 'cboss': { const R = rankByKey(r.rank); return `Defeat ${r.n} different ${R.icon} ${R.name}-rank${r.rank === 'eternal' ? '' : ' or stronger'} boss${r.n > 1 ? 'es' : ''} as a ${CLASSES[r.c]?.name || r.c}${r.rank === 'sovereign' ? ' — e.g. the guardians of the Elder Wyrm Sanctum, Abyss V–VII or the Heart of Calamity, the Four Gods; the Demon King counts but is optional' : ''}`; }
       case 'cbossid': return `Defeat Vaelthrax, the Demon Lord (✦✦ Sovereign) as a ${CLASSES[r.c]?.name || r.c}`;
       case 'cdungeon': return r.lv >= 999 ? `Clear Abyss Layer VII (Lv 999) as a ${CLASSES[r.c]?.name || r.c}` : `Clear ${r.n} dungeon${r.n > 1 ? 's' : ''} of Lv ${r.lv}+ as a ${CLASSES[r.c]?.name || r.c}`;
+      case 'gods4': return `Defeat all Four World Gods as a ${CLASSES[r.c]?.name || r.c} — challenge them at the Divine Pantheon (Trial of the Four Gods) or face them in the Dragon Alliance war. The Dragon Lord himself is optional`;
       case 'artr': return `including ${r.n} of rank ${r.rank} or higher`;
       case 'tier': return `Reach evolution tier ${r.v + 1} (${TIER_LABEL[r.v]})`;
       case 'kills': return `Defeat ${r.n.toLocaleString()} ${monName(r.mon)}`;
       case 'dungeon': { const D = DUNGEONS.find((d) => d.id === r.id); return `Clear the dungeon ${D?.name || r.id} (Lv ${D?.level ?? '?'})`; }
       case 'dcount': return `Clear ${r.n} different dungeons`;
-      case 'boss': return r.id === 'fate_dragonlord' ? 'Defeat the Dragon Lord Aethelgard (Lv 960) — or, if you allied with him, defeat all Four Gods' : `Defeat ${BOSS_LIST.find((b) => b.id === r.id)?.name || r.id}${r.id === 'wb_demonlord' ? ' (Lv 820)' : ''}`;
+      case 'boss': return r.id === 'fate_dragonlord' ? 'Defeat the Dragon Lord Aethelgard (Lv 960) — or defeat all Four Gods (Trial at the Divine Pantheon)' : `Defeat ${BOSS_LIST.find((b) => b.id === r.id)?.name || r.id}${r.id === 'wb_demonlord' ? ' (Lv 820)' : ''}`;
       case 'wboss': return `Defeat ${r.n} World Boss${r.n > 1 ? 'es' : ''}`;
       case 'art': return `Own ${r.n} unique artifact${r.n > 1 ? 's' : ''}`;
       case 'bond': return r.persona ? `Unlock ${HEROINES[r.k].name}'s Secret Persona` : `Reach bond chapter ${r.s}/4 with ${HEROINES[r.k].name}`;

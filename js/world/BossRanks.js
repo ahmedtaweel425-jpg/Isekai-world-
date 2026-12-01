@@ -3,6 +3,7 @@ import { bus } from '../core/EventBus.js';
 import { REGIONS } from './Regions.js';
 import { HEROINES } from '../story/HeroineData.js';
 import { pick, rand } from '../core/utils.js';
+import { xpUnit, BOSS_KE, FIRST_KE } from '../progression/XpCurve.js';
 
 // ================================================================================================
 // Task 6 · Boss Ranks. Six ranks — Ferocious, Predator, Tyrant, Cataclysm, Sovereign, Eternal — are
@@ -16,13 +17,17 @@ import { pick, rand } from '../core/utils.js';
 //   • rewards (first victory vs repeat victory) and which evolution trials the kill counts for.
 // Nothing here adds a boss; every attack reuses BossDirector zones (red telegraph circles).
 // ================================================================================================
+// Task 6.1 rebalance: durability rises ~1.35× per rank (35 → 160 effective hits, barriers included), while
+// danger comes from mechanics — faster cadence, more signature moves, harder-hitting telegraphs, enrage,
+// phase breaks, barriers, Judgment and Starfall. cap / capT = the most one boss hit may remove (share of the
+// hero's Max HP) for untelegraphed / telegraphed damage — no rank can one-shot a hero from full HP.
 export const RANKS = [
-  { key: 'ferocious', name: 'Ferocious', icon: '◆', color: '#7fe07a', hits: 40, die: 12, dot: 0.15, cad: 9.0, sig: 0.2, gold: 40, desc: 'Entry-level boss. Real fight, basic telegraphed slams.' },
-  { key: 'predator', name: 'Predator', icon: '◆◆', color: '#ffd23a', hits: 60, die: 7, dot: 0.12, cad: 7.5, sig: 0.4, gold: 90, desc: 'Aggressive hunter. Telegraphed pounces hit hard — come prepared.' },
-  { key: 'tyrant', name: 'Tyrant', icon: '◆◆◆', color: '#ff8a2a', hits: 90, die: 5, dot: 0.1, cad: 6.5, sig: 0.5, gold: 200, desc: 'Crushing blows and an enrage at half HP. Mistakes are punished.' },
-  { key: 'cataclysm', name: 'Cataclysm', icon: '✦', color: '#ff3a5a', hits: 130, die: 4, dot: 0.08, cad: 6.0, sig: 0.6, gold: 450, desc: 'Area-denial fields and phase breaks at 66% and 33% HP.' },
-  { key: 'sovereign', name: 'Sovereign', icon: '✦✦', color: '#c070ff', hits: 180, die: 3.2, dot: 0.06, cad: 5.5, sig: 0.7, gold: 1000, desc: 'Barriers at each phase, cross-shaped Royal Decrees, relentless pressure.' },
-  { key: 'eternal', name: 'Eternal', icon: '✦✦✦', color: '#fff3a0', hits: 250, die: 2.6, dot: 0.04, cad: 5.0, sig: 0.8, gold: 2500, desc: 'Eternal Judgment: a lethal arena blast — stand at its feet or get out.' },
+  { key: 'ferocious', name: 'Ferocious', icon: '◆', color: '#7fe07a', hits: 35, die: 14, cap: 0.15, capT: 0.27, dot: 0.15, cad: 9.0, sig: 0.2, gold: 40, desc: 'Entry-level boss. Telegraphed slams — learn to read the red circles.' },
+  { key: 'predator', name: 'Predator', icon: '◆◆', color: '#ffd23a', hits: 50, die: 10, cap: 0.2, capT: 0.38, dot: 0.12, cad: 7.5, sig: 0.35, gold: 90, desc: 'Aggressive hunter. Line pounces — step sideways, not back.' },
+  { key: 'tyrant', name: 'Tyrant', icon: '◆◆◆', color: '#ff8a2a', hits: 70, die: 8, cap: 0.26, capT: 0.5, dot: 0.1, cad: 6.5, sig: 0.45, gold: 200, desc: 'Crushing blows and an enrage at half HP that speeds up every attack.' },
+  { key: 'cataclysm', name: 'Cataclysm', icon: '✦', color: '#ff3a5a', hits: 95, die: 6.5, cap: 0.32, capT: 0.62, dot: 0.08, cad: 6.0, sig: 0.55, gold: 450, desc: 'Area-denial fields, phase breaks at 66% / 33%, and an opening after each field.' },
+  { key: 'sovereign', name: 'Sovereign', icon: '✦✦', color: '#c070ff', hits: 125, die: 5.5, cap: 0.38, capT: 0.74, dot: 0.06, cad: 5.5, sig: 0.65, gold: 1000, desc: 'Barriers at each phase and cross-shaped Royal Decrees. Break the barrier, punish the opening.' },
+  { key: 'eternal', name: 'Eternal', icon: '✦✦✦', color: '#fff3a0', hits: 160, die: 4.5, cap: 0.45, capT: 0.85, dot: 0.04, cad: 5.0, sig: 0.75, gold: 2500, desc: 'Starfall chases you; Eternal Judgment blasts the arena — stand at its feet, then strike while it is exposed.' },
 ];
 export const RANK_IDX = Object.fromEntries(RANKS.map((r, i) => [r.key, i]));
 export const rankByKey = (k) => RANKS[RANK_IDX[k] ?? 0];
@@ -37,7 +42,10 @@ export function refHero(L) {
   const lg = (x, y) => Math.exp(Math.log(x) + (Math.log(y) - Math.log(x)) * t);
   return { atk: lg(a[1], b[1]), hp: lg(a[2], b[2]), def: a[3] + (b[3] - a[3]) * t, red: a[4] + (b[4] - a[4]) * t };
 }
-const HIT_K = 1.6;            // average basic hit ≈ 1.6 × ATK (measured: 1.3 at Lv 30 … 2.2 at Lv 400, crits & finishers)
+// average basic hit ÷ (ATK after the boss's DEF), measured in-game for the reference hero (Task 6.1 calibration):
+// combos, crits, finishers and skill-weapon scaling change with level, so it is a curve, not a constant.
+const HIT_KS = [[1, 1.5], [10, 1.5], [30, 1.2], [40, 1.3], [300, 1.6], [820, 1.6], [960, 1.4], [1000, 1.4]];
+export function hitK(L) { let i = 0; while (i < HIT_KS.length - 2 && HIT_KS[i + 1][0] < L) i++; const a = HIT_KS[i], b = HIT_KS[i + 1], t = Math.max(0, Math.min(1, (L - a[0]) / (b[0] - a[0]))); return a[1] + (b[1] - a[1]) * t; }
 const ENEMY_HIT_K = 1.2;      // average enemy attack multiplier (atk.dmg)
 
 // --------------------------------------------------------------------------------- rank assignment
@@ -63,6 +71,14 @@ export class BossRanks {
     const sp = game.spawner, spawn = sp.spawnEnemy.bind(sp);
     sp.spawnEnemy = (...a) => { const e = spawn(...a); if (e) queueMicrotask(() => { if (!e.rank && this.isRankable(e)) this.apply(e); }); return e; };
     this.patchHud();
+    // Task 6.1: per-hit damage caps (no one-shots) and the EXPOSED window after a boss's biggest move
+    const W = game.world, dmg = W.damage.bind(W);
+    W.damage = (t, a, o = {}) => {
+      const pl = game.player, src = o.source;
+      if (t === pl && src?._rk && a > 0) { const R = src._rk.R, tele = o.color === '#ff5060'; a = Math.min(a, (tele ? R.capT : R.cap) * pl.maxHp * (100 + Math.max(0, pl.def || 0)) / 100); }
+      else if (t?._rk?.exposed > 0 && src === pl) a *= 1.3;
+      return dmg(t, a, o);
+    };
   }
   // ---- identity ------------------------------------------------------------------------------
   bossId(e) {
@@ -116,15 +132,16 @@ export class BossRanks {
     const key = this.rankFor(e), R = rankByKey(key), L = Math.max(1, e.level || 1), H = refHero(L);
     e.rank = key; e.rankFaction = this.faction(e);
     // durability: R.hits average basic hits from a reference hero of the boss's level (after its DEF)
-    const frac = e.maxHp ? e.hp / e.maxHp : 1, phaseMul = (e.phases || 1) > 1 ? 1.1 : 1;
-    e.maxHp = Math.round(R.hits * phaseMul * H.atk * HIT_K * 100 / (100 + (e.def || 0)));
+    const frac = e.maxHp ? e.hp / e.maxHp : 1, i = RANK_IDX[key], barriers = i >= 4 ? 1.2 : 1;   // Sovereign+: two 10% barriers are part of the budget
+    e.maxHp = Math.round(R.hits / barriers * H.atk * hitK(L) * 100 / (100 + (e.def || 0)));
     e.hp = Math.max(1, Math.round(e.maxHp * frac));
     // damage: a basic attack takes 1/R.die of the reference hero's HP (after the hero's DEF)
     this.mit = (h) => 100 / (100 + h.def) * (1 - h.red);
     e.atk = H.hp / R.die / ENEMY_HIT_K / this.mit(H);
+    e.xpValue = Math.round(xpUnit(L) * BOSS_KE[i] * (this.exp.threat?.rew || 1));   // Task 6.1: boss XP by rank
     e.dotMul = R.dot;                                          // %-max-HP DoT resistance
     e.speed *= 1 + RANK_IDX[key] * 0.05;                       // higher ranks press harder
-    e._rk = { R, H, t: rand(2.5, 4), phase: 0, enraged: false, judge: 12, seen: false };
+    e._rk = { R, H, t: rand(2.5, 4), phase: 0, enraged: false, judge: 12, seen: false, exposed: 0 };
     this.live.add(e);
   }
   sigDmg(e, f) { const rk = e._rk; return rk.H.hp * f / this.mit(rk.H); }   // raw damage that removes f of the reference HP
@@ -138,6 +155,7 @@ export class BossRanks {
     if (i >= 2) moves.push('crush');
     if (i >= 3) moves.push('field');
     if (i >= 4) moves.push('decree');
+    if (i >= 5) moves.push('starfall');
     const m = pick(moves), v = new THREE.Vector3();
     e.startAction?.(m === 'slam' || m === 'crush' ? 'attack' : 'roar', 0.9);
     switch (m) {
@@ -154,6 +172,7 @@ export class BossRanks {
         this.say(e, 'CATACLYSM FIELD');
         const spots = [0, 1, 2].map(() => tgt.pos.clone().add(v.set(rand(-9, 9), 0, rand(-9, 9))));
         for (let w = 0; w < 3; w++) for (const s of spots) B.zone(s, 4.2, 1.3 + w * 1.6, this.sigDmg(e, R.sig * 0.4), e, col, { knock: 6 });
+        this.expose(e, 1.3 + 2 * 1.6 + 0.2, 2.5);   // the boss holds the field — an opening
         break;
       }
       case 'decree': {
@@ -161,15 +180,24 @@ export class BossRanks {
         for (let a = 0; a < 4; a++) { const d = v.set(Math.sin(a * Math.PI / 2 + e.facing), 0, Math.cos(a * Math.PI / 2 + e.facing)).clone(); for (let k = 1; k <= 7; k++) B.zone(e.pos.clone().addScaledVector(d, k * 3.6), 2.8, 1.3 + k * 0.04, this.sigDmg(e, R.sig * 0.5), e, col, { knock: 10 }); }
         break;
       }
+      case 'starfall': {   // Eternal: five stars fall where the hero stands, one every 0.6 s — keep moving
+        this.say(e, 'STARFALL — KEEP MOVING');
+        for (let k = 0; k < 5; k++) this.game.caster.after(k * 0.6, () => { if (e.alive && tgt.alive) B.zone(tgt.pos.clone(), 3.6, 1.1, this.sigDmg(e, R.sig * 0.35), e, col, { knock: 6 }); });
+        break;
+      }
       default: break;
     }
+    if (m === 'decree') this.expose(e, 1.6, 2.5);
   }
+  // after its biggest moves a Cataclysm+ boss is EXPOSED for a moment: +30% damage taken
+  expose(e, delay, dur) { this.game.caster.after(delay, () => { if (!e.alive) return; e._rk.exposed = dur; this.say(e, 'EXPOSED — STRIKE NOW', '#9affc0'); }); }
   judgment(e) {   // Eternal: a lethal arena blast with a safe ring at the boss's feet
     const g = this.game, R = e._rk.R;
     this.say(e, 'ETERNAL JUDGMENT — STAND AT ITS FEET OR GET OUT', '#ffffff');
     bus.emit('toast', { text: `⚠ ${e.name}: ETERNAL JUDGMENT in 2.5 s — stand right next to it, leave the circle, or dodge through it!`, color: '#fff3a0' });
     e.startAction?.('roar', 2.4);
     g.bosses.zone(e.pos, 26, 2.5, this.sigDmg(e, 1.25), e, new THREE.Color(R.color).getHex(), { inner: 4.5, knock: 20 });
+    this.expose(e, 2.7, 3.5);
   }
   phaseBreak(e, n) {
     const g = this.game, R = e._rk.R, i = RANK_IDX[e.rank];
@@ -202,7 +230,8 @@ export class BossRanks {
       if (i >= 3 && (e.phases || 1) <= 1) { const want = f < 0.34 ? 2 : f < 0.67 ? 1 : 0; if (want > rk.phase) { rk.phase = want; this.phaseBreak(e, want); } }
       else if (i >= 4 && (e.phases || 1) > 1 && (e.phase || 1) - 1 > rk.phase) { rk.phase = (e.phase || 1) - 1; e.shield = Math.max(e.shield || 0, e.maxHp * 0.1); this.say(e, 'SOVEREIGN AEGIS — BREAK THE BARRIER'); }
       if (i >= 2 && !rk.enraged && f < 0.5) { rk.enraged = true; e.enraged = true; e.speed *= 1.2; this.say(e, 'ENRAGED'); }
-      rk.t -= dt * (rk.enraged ? 1.35 : 1);
+      if (rk.exposed > 0) rk.exposed -= dt;
+      rk.t -= dt * (rk.enraged ? 1.35 : 1) * (rk.exposed > 0 ? 0.3 : 1);
       if (rk.t <= 0) { rk.t = R.cad * rand(0.85, 1.15); this.act(e, tgt); }
       if (i >= 5) { rk.judge -= dt; if (rk.judge <= 0) { rk.judge = rand(18, 22); this.judgment(e); } }
     }
@@ -220,7 +249,7 @@ export class BossRanks {
     for (const m of MATS) g.inventory?.add?.(m, (first ? 3 : 1) + i, true);
     if (first) {
       this.d.first[id] = { at: Date.now(), rank: e.rank, name: e.name, lv };
-      g.player.addXp?.(Math.round(80 * (i + 1) * (1 + lv * 0.35)));
+      g.player.addXp?.(Math.round(xpUnit(lv) * FIRST_KE[i]), 'boss');
       this.exp.banner?.(`${R.icon} FIRST VICTORY · ${R.name.toUpperCase()}-RANK`, `${e.name.toUpperCase()} · +${gold.toLocaleString()} GOLD · ${MATS.join(' & ').replace(/_/g, ' ').toUpperCase()}`, R.color);
     } else bus.emit('toast', { text: `${R.icon} ${R.name} spoils: +${gold.toLocaleString()} gold, ${MATS.map((m) => m.replace(/_/g, ' ')).join(' & ')} ×${1 + i}`, color: R.color });
     bus.emit('bossRankKill', { e, id, rank: e.rank, first });

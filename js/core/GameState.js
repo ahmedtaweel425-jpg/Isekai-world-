@@ -1,3 +1,4 @@
+import { xpNeed } from '../progression/XpCurve.js';
 // Persistent game state: settings, player profile (appearance), progression and loadout.
 // Story and Creative worlds live in independent save slots; the last one played is "active".
 export const SAVE_KEYS = { story: 'isekai-chronicles-save-v2', creative: 'isekai-chronicles-save-creative' };
@@ -220,7 +221,7 @@ export class GameState {
   loadLegacySlot(i) { const r = localStorage.getItem(LEGACY_SLOT_KEY(i)); if (!r) return false; let d; try { d = JSON.parse(r); } catch { throw new Error('This old slot is damaged and cannot be loaded.'); } GameState.checkData(d); this._writeCurrent(d, null, true); return true; }
   deleteLegacySlot(i) { localStorage.removeItem(LEGACY_SLOT_KEY(i)); }
   resetProgress() { this.progress = defaultProgress(); this.world = null; this.needsReset = true; }
-  xpToNext(level = this.progress.level) { return Math.floor(80 * Math.pow(level, 1.45) + 40); }
+  xpToNext(level = this.progress.level) { return xpNeed(level); }   // Task 6.1 curve (js/progression/XpCurve.js)
 }
 
 // A custom World Seed makes every random roll in this world repeatable (spawns, loot, NPC looks, events…).

@@ -1,3 +1,4 @@
+import { xpUnit } from '../progression/XpCurve.js';
 import * as THREE from 'three';
 import { bus } from '../core/EventBus.js';
 import { pick, rand, TAU } from '../core/utils.js';
@@ -42,7 +43,7 @@ export class Arena {
       if (this.round >= ROUNDS.length) {
         this.active = false;
         const gold = 1500 + g.player.level * 100;
-        g.player.addGold(gold); g.player.addXp(1200); g.guild.addPoints(200);
+        g.player.addGold(gold); g.player.addXp(xpUnit(g.player.level) * 12, 'event'); g.guild.addPoints(200);
         g.inventory.add('elixir', 2); g.inventory.add('phoenix', 1);
         bus.emit('toast', { text: `🏆 COLOSSEUM CHAMPION! +${gold} gold, +200 guild points!`, cls: 'levelup' });
         g.audio.play('levelup');
