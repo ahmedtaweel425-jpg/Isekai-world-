@@ -6,6 +6,7 @@ import { MeshKit } from '../character/CharacterBuilder.js';
 import { buildDragon } from '../world/MonsterModels.js';
 import { NPC } from '../world/Allies.js';
 import { CIRCLES } from '../world/Regions.js';
+import { rankByKey, guardianRank } from '../world/BossRanks.js';
 
 // ================================================================================================
 // Realm layers stacked on the surface world:
@@ -184,7 +185,7 @@ export class Realms {
       const prevOk = i === 0 || cleared[ABYSS[i - 1].id] || g.state.creative;
       const lvOk = g.state.creative || pl.level >= reqFor(D.level + 4);   // 50% Boss Level Gate (its guardian is Lv +4)
       const ok = prevOk && lvOk;
-      return { label: `${ok ? '⬇' : '🔒'} ${D.name.replace('Abyss Layer ', '')} · Lv ${D.level}${cleared[D.id] ? ' ✔' : ''}`, cls: ok ? (i > 4 ? 'pink' : '') : '', disabled: !ok, fn: () => { g.ui.closeAll(); g.dungeon.enter(D); } };
+      const RK = rankByKey(guardianRank(D.level)); return { label: `${ok ? '⬇' : '🔒'} ${D.name.replace('Abyss Layer ', '')} · Lv ${D.level} · ${RK.icon} ${RK.name}${cleared[D.id] ? ' ✔' : ''}`, cls: ok ? (i > 4 ? 'pink' : '') : '', disabled: !ok, fn: () => { g.ui.closeAll(); g.dungeon.enter(D); } };
     });
     g.ui.dialog.show({ name: 'The Abyss Rift', sub: '7-Layer Underground Abyss', icon: '🕳' }, 'A wound in the world, breathing cold air from below. Each layer is deeper, darker and deadlier — the seventh holds monsters beyond Lv 999.<br><span class="muted">Clear a layer to unseal the next. Layers whose guardian is Lv 100+ open once you reach 50% of its level.</span>', opts);
   }

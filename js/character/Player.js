@@ -15,7 +15,7 @@ const COMBO = [
   { anim: 'slash2', dur: 0.42, hit: 0.42, mul: 1.1, arc: 0.0, lunge: 6 },
   { anim: 'slash3', dur: 0.62, hit: 0.5, mul: 1.7, arc: 0.1, lunge: 9, heavy: true },
 ];
-const REACH = { sword: 3.0, greatsword: 3.8, katana: 3.3, daggers: 2.5, spear: 4.2, scythe: 3.9, staff: 2.8 };
+const REACH = { sword: 3.0, greatsword: 3.8, katana: 3.3, daggers: 2.5, spear: 4.2, scythe: 3.9, staff: 2.8, bow: 2.8, hammer: 3.6 };
 const _v = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3();
 
 export class Player extends Entity {

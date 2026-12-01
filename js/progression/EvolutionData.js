@@ -32,11 +32,17 @@ export const PASSIVE_TEXT = [
   'Sovereign Resonance: every 12th hit releases a free elemental nova (3× ATK).',
   'Godhood: +25% damage, 2% HP regeneration per second, and Transcendence (survive a lethal blow once every 90 s); a permanent divine aura.',
 ];
-export function evoReqs(arch) {
+// Task 6 · per-class trials. Every 'c…' condition is tracked for THIS class only (hits while holding the
+// class's weapon family, bosses defeated and dungeons cleared while playing it), so switching classes never
+// carries tiers or trial progress across. Artifacts (unique, shared collection) and the Tier-6 story
+// trial stay shared. Boss ranks: Ferocious < Predator < Tyrant < Cataclysm < Sovereign < Eternal.
+export function evoReqs(c) {
+  const all = (...of) => ({ t: 'all', of });
   return [null,
-    { t: 'all', of: [{ t: 'lv', v: 50 }, { t: 'combo', arch, n: 600 }, { t: 'dcount', n: 2 }] },
-    { t: 'all', of: [{ t: 'lv', v: 150 }, { t: 'wboss', n: 1 }, { t: 'art', n: 5 }, { t: 'combo', arch, n: 2000 }] },
-    { t: 'all', of: [{ t: 'lv', v: 350 }, { t: 'wboss', n: 3 }, { t: 'dcount', n: 10 }, { t: 'art', n: 15 }] },
-    { t: 'all', of: [{ t: 'lv', v: 650 }, { t: 'boss', id: 'wb_demonlord' }, { t: 'art', n: 25 }, { t: 'combo', arch, n: 20000 }] },
-    { t: 'all', of: [{ t: 'lv', v: 1000 }, { t: 'boss', id: 'fate_dragonlord' }, { t: 'art', n: 30 }, { t: 'combo', arch, n: 100000 }] }];
+    all({ t: 'lv', v: 50 }, { t: 'chits', c, n: 1000 }, { t: 'cboss', c, rank: 'predator', n: 3 }, { t: 'cdungeon', c, lv: 15, n: 1 }, { t: 'art', n: 4 }),
+    all({ t: 'lv', v: 150 }, { t: 'chits', c, n: 3000 }, { t: 'cboss', c, rank: 'tyrant', n: 3 }, { t: 'cdungeon', c, lv: 60, n: 1 }, { t: 'art', n: 10 }, { t: 'artr', rank: 'S', n: 1 }),
+    all({ t: 'lv', v: 350 }, { t: 'chits', c, n: 6000 }, { t: 'cboss', c, rank: 'cataclysm', n: 2 }, { t: 'cdungeon', c, lv: 250, n: 1 }, { t: 'art', n: 18 }, { t: 'artr', rank: 'A', n: 3 }),
+    all({ t: 'lv', v: 650 }, { t: 'chits', c, n: 12000 }, { t: 'cbossid', c, id: 'wb_demonlord' }, { t: 'cboss', c, rank: 'sovereign', n: 2 }, { t: 'cdungeon', c, lv: 480, n: 1 }, { t: 'art', n: 26 }, { t: 'artr', rank: 'SS', n: 2 }),
+    all({ t: 'lv', v: 1000 }, { t: 'chits', c, n: 25000 }, { t: 'boss', id: 'fate_dragonlord' }, { t: 'cboss', c, rank: 'eternal', n: 1 }, { t: 'cdungeon', c, lv: 999, n: 1 }, { t: 'art', n: 34 }, { t: 'artr', rank: 'SSS', n: 2 }),
+  ];
 }

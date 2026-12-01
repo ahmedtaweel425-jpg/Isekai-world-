@@ -46,6 +46,8 @@ export const TIERS = [
 export const WEAPON_TYPES = {
   sword: { name: 'Sword', atk: 10, crit: 0.03 }, greatsword: { name: 'Greatsword', atk: 14, crit: 0 }, katana: { name: 'Katana', atk: 11, crit: 0.06 },
   daggers: { name: 'Twin Daggers', atk: 8, crit: 0.1, spd: 0.05 }, staff: { name: 'Staff', atk: 7, mp: 40 }, spear: { name: 'Spear', atk: 12, crit: 0.02 }, scythe: { name: 'Scythe', atk: 12, crit: 0.04 },
+  // Task 6: the Archer's Bow and the Artificer's Hammer are real gear (forge, shops, loot, refine, evolve)
+  bow: { name: 'Bow', atk: 10, crit: 0.05 }, hammer: { name: 'Hammer', atk: 13, def: 3 },
 };
 export const EVOLUTIONS = {
   sword: ['Radiant Blade', 'Astral Excelsior', 'Genesis Sword of the Hero'],
@@ -55,6 +57,8 @@ export const EVOLUTIONS = {
   staff: ['Archon Staff', 'Staff of the Starsea', 'Grand Grimoire Scepter'],
   spear: ['Dragoon Lance', 'Skypiercer Gungnir', 'Longinus Ascendant'],
   scythe: ['Soul Reaper', 'Harvester of Stars', "Death's Final Verdict"],
+  bow: ['Moonstring Longbow', 'Skyrend Recurve', 'Astral Heavenpiercer'],
+  hammer: ['Runeforge Maul', 'Thunderforge Hammer', 'Anvil of Genesis'],
 };
 export const EVO_COST = [
   { mithril_ore: 6, spirit_essence: 3, gold: 2000 },

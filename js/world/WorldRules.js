@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rankByKey, guardianRank } from './BossRanks.js';
 import { bus } from '../core/EventBus.js';
 import { Entity } from './Entity.js';
 import { buildCharacter, MeshKit } from '../character/CharacterBuilder.js';
@@ -277,7 +278,7 @@ export class WorldRules {
         part(arch, UNIT.box, 0x8a8478, 0, 8, 0, 9, 1.6, 2); part(arch, UNIT.box, 0x6a6458, 0, 9.1, 0, 7, 0.6, 1.6);
         part(arch, UNIT.box, 0x5a5448, 0, 0.12, 2, 7, 0.25, 3); part(arch, UNIT.oct, PORTAL_COL[D.theme], 0, 8, 1.05, 0.5, 0.7, 0.2, { glow: true });
         MeshKit.bake(arch, false); MeshKit.texturize(arch); grp.add(arch);
-        g.world.interactables.push({ pos: V3(D.x, y, D.z), r: 6, label: `Enter Dungeon: ${D.name} (Lv.${D.level})`, kind: 'dungeon', id: D.id, action: () => g.dungeon.enter(D) });
+        g.world.interactables.push({ pos: V3(D.x, y, D.z), r: 6, label: `Enter Dungeon: ${D.name} (Lv.${D.level} · ${rankByKey(guardianRank(D.level)).icon} ${rankByKey(guardianRank(D.level)).name} guardian)`, kind: 'dungeon', id: D.id, action: () => g.dungeon.enter(D) });
       }
       const mat = this.vortexMat.clone(); mat.uniforms.col.value.set(PORTAL_COL[D.theme] || 0x60e0ff); mat.uniforms.time = this.vortexMat.uniforms.time;
       const vortex = new THREE.Mesh(new THREE.CircleGeometry(3, 32), mat); vortex.position.set(0, 3.6, D.added ? 0.1 : 0.6); vortex.scale.set(1, 1.25, 1); grp.add(vortex);

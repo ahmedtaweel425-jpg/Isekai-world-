@@ -7,7 +7,10 @@ import { DUNGEONS } from '../world/Regions.js';
 import { MINI_BOSSES, WORLD_BOSSES } from '../world/Bosses.js';
 import { HEROINES, HEROINE_KEYS } from '../story/HeroineData.js';
 import { archetypeOf } from '../combat/AnimeCombat.js';
-import { evoReqs, TIER_NAMES, SIG } from './EvolutionData.js';
+import { evoReqs, TIER_NAMES, SIG, TIER_LABEL } from './EvolutionData.js';
+import { RANKS as BOSS_RANKS, RANK_IDX, rankByKey, guardianRank, ELITE_CUTS_BAND } from '../world/BossRanks.js';
+import { ARTIFACTS, RANKS as ART_RANKS } from '../economy/Artifacts.js';
+import { ABYSS } from '../expansion/Realms.js';
 
 // ================================================================================================
 // Expansion Update 7 · Progressive locks. Every one of the 1,500+ skills, every class evolution
@@ -50,11 +53,10 @@ export const SKILL_REQ = new Map();
 }
 // class signature skills follow the class's own learning levels (used by the player's class only)
 export const EVO_REQ = {};
-for (const c of Object.keys(EVOLUTION)) {
-  const arch = archetypeOf(CLASSES[c]?.weapon);
-  EVO_REQ[c] = evoReqs(arch);   // Expansion 8: 6 tiers (Lv 1 / 50 / 150 / 350 / 650 / 1000)
-  for (const r of EVO_REQ[c]) for (const x of r?.of || []) if (x.t === 'combo') x.w = CLASSES[c]?.weapon;   // text names the class's own weapon
-}
+for (const c of Object.keys(EVOLUTION)) EVO_REQ[c] = evoReqs(c);   // Task 6: per-class trials (6 tiers: Lv 1 / 50 / 150 / 350 / 650 / 1000)
+export const classArch = (c) => archetypeOf(CLASSES[c]?.weapon);
+const ART_RK = Object.fromEntries(ART_RANKS.map((r, i) => [r, i]));
+const dungeonLevel = (id) => (DUNGEONS.find((d) => d.id === id) || ABYSS.find((d) => d.id === id))?.level || 0;
 export const FEATURES = [
   { id: 'f_slots', name: 'Skill Slots 2–4', req: { t: 'lv', v: SLOT_LEVELS[3] }, desc: `Extra active skill slots open at Lv ${SLOT_LEVELS.slice(1).join(' / ')}.` },
   { id: 'f_ult', name: 'Class Ultimate', req: { t: 'lv', v: ULT_LEVEL }, desc: 'Your class ultimate awakens (X).' },
@@ -76,7 +78,9 @@ export class Unlocks {
     exp.d.u7 = exp.d.u7 || { c: {}, evo: {}, feat: {}, pins: [], done: {}, tracker: true, init: false };
     this.d = exp.d.u7; this.t = 0; this.pending = [];
     this.locked = isZero(game.state) && !game.state.creative;
+    this.d.cls = this.d.cls || null;
     this.hookCounters();
+    this.hookClassRecords();
     this.hookLearn();
     this.hookEvolution();
     this.hookFeatures();
@@ -92,7 +96,7 @@ export class Unlocks {
     const g = this.game, pl = g.player, W = g.world, dmg = W.damage.bind(W);
     W.damage = (t, amount, o = {}) => {
       const hp = t.hp, r = dmg(t, amount, o);
-      if (o.source === pl && t.team === 'enemy' && hp > t.hp) { this.inc('hit:' + (o.arrow ? 'bow' : archetypeOf(pl.weaponType)));   /* Archer mana arrows are bow hits whatever is held */ if (o.element) t._lastEl = o.element; }
+      if (o.source === pl && t.team === 'enemy' && hp > t.hp) { this.inc('hit:' + archetypeOf(pl.weaponType)); { const c = pl.profile.classId; if (archetypeOf(pl.weaponType) === classArch(c)) this.cp(c).hits++; } if (o.element) t._lastEl = o.element; }
       return r;
     };
     bus.on('kill', (e) => {
@@ -112,6 +116,36 @@ export class Unlocks {
     const tp = pl.tryParry.bind(pl); pl.tryParry = (s, o) => { const r = tp(s, o); if (r) this.inc('parry'); return r; };
     const cs = pl.castSkill.bind(pl); pl.castSkill = (sk, u) => { const r = cs(sk, u); if (r) this.inc('cast'); return r; };
   }
+  // ---- Task 6: per-class records (hits with the class's weapon family, bosses & dungeons as that class)
+  cp(c) { const D = this.d.cls || (this.d.cls = {}); return D[c] || (D[c] = { hits: 0, bosses: {}, dungeons: {} }); }
+  hookClassRecords() {
+    const g = this.game, pl = g.player;
+    if (!this.d.clsMigrated) this.migrateClassRecords();
+    bus.on('bossRankKill', ({ id, rank }) => { const r = this.cp(pl.profile.classId); if (!(id in r.bosses) || RANK_IDX[rank] > RANK_IDX[r.bosses[id]]) r.bosses[id] = rank; });
+    const G = g.guild, dc = G.onDungeonCleared.bind(G);
+    G.onDungeonCleared = (id) => { dc(id); if (id !== 'redgate') { const lv = g.dungeon?.active?.level ?? dungeonLevel(id); const r = this.cp(pl.profile.classId); r.dungeons[id] = Math.max(r.dungeons[id] || 0, lv); } };
+  }
+  // Saves from before Task 6 had one shared counter per weapon family and global boss / dungeon records.
+  // They are credited ONCE to the class being played when this version first loads; tiers already earned
+  // (d.evo) are never touched. Other classes start their own records from zero.
+  migrateClassRecords() {
+    const g = this.game, c = g.player.profile.classId, r = this.cp(c);
+    r.hits = Math.max(r.hits, this.c('hit:' + classArch(c)));
+    const slain = g.state.bosses?.slain || {};
+    for (const id of Object.keys(slain)) r.bosses[id] = r.bosses[id] || this.knownRank(id);
+    for (const [id] of Object.entries(g.state.dungeons?.cleared || {})) if (id !== 'redgate') { const lv = dungeonLevel(id); r.dungeons[id] = Math.max(r.dungeons[id] || 0, lv); }
+    this.d.clsMigrated = { at: Date.now(), cls: c };
+  }
+  knownRank(id) {   // rank of a boss known only by id (old saves)
+    const F = { wb_demonlord: 'sovereign' }; if (F[id]) return F[id];
+    if (id.startsWith('wb_')) return 'tyrant';
+    const M = MINI_BOSSES.find((m) => m.id === id);
+    if (M) { const lv = this.game.bosses?.levelFor?.(M.x, M.z, 3) ?? 10; return ELITE_CUTS_BAND(lv); }
+    return 'ferocious';
+  }
+  bossCount(c, minRank) { const r = this.cp(c); return Object.values(r.bosses).filter((k) => RANK_IDX[k] >= RANK_IDX[minRank]).length; }
+  dungeonCount(c, lv) { return Object.values(this.cp(c).dungeons).filter((v) => v >= lv).length; }
+  artCount(minRank) { const own = new Set(this.exp.artifacts?.d.owned || []); return ARTIFACTS.filter((a) => own.has(a.id) && (!minRank || ART_RK[a.rank] >= ART_RK[minRank])).length; }
   habitat(x, z) {
     const R = this.exp.rules, h = R?.habitatAt(x, z); if (h) return h;
     const b = this.game.planet?.biomeAt(x, z);
@@ -126,12 +160,18 @@ export class Unlocks {
     switch (r.t) {
       case 'lv': return g.player.level >= r.v;
       case 'combo': return this.c('hit:' + r.arch) >= r.n;
+      case 'chits': return this.cp(r.c).hits >= r.n;
+      case 'cboss': return this.bossCount(r.c, r.rank) >= r.n;
+      case 'cbossid': return r.id in this.cp(r.c).bosses;
+      case 'cdungeon': return this.dungeonCount(r.c, r.lv) >= r.n;
+      case 'artr': return this.artCount(r.rank) >= r.n;
+      case 'tier': return (this.d.evo[r.c || g.player.profile.classId] || 0) >= r.v;
       case 'kills': return this.c('k:' + r.mon) >= r.n;
       case 'dungeon': return !!st.dungeons?.cleared?.[r.id];
       case 'dcount': return Object.keys(st.dungeons?.cleared || {}).length >= r.n;
       case 'boss': return r.id === 'fate_dragonlord' ? this.dragonDone() : !!g.bosses?.d.slain[r.id];
       case 'wboss': return WORLD_BOSSES.filter((w) => g.bosses?.d.slain[w.id]).length >= r.n;
-      case 'art': return (this.exp.artifacts?.d.owned.length || 0) >= r.n;
+      case 'art': return this.artCount() >= r.n;
       case 'bond': { const s = F?.d.h[r.k]; return !!s && (r.persona ? s.persona : s.stage >= r.s); }
       case 'squad': return (g.party?.d.heroes?.length || 0) >= r.n;
       case 'heroines': return HEROINE_KEYS.filter((k) => F?.d.h[k].rec).length >= r.n;
@@ -146,10 +186,16 @@ export class Unlocks {
     switch (r.t) {
       case 'lv': return [g.player.level, r.v];
       case 'combo': return [this.c('hit:' + r.arch), r.n];
+      case 'chits': return [this.cp(r.c).hits, r.n];
+      case 'cboss': return [this.bossCount(r.c, r.rank), r.n];
+      case 'cbossid': return [r.id in this.cp(r.c).bosses ? 1 : 0, 1];
+      case 'cdungeon': return [this.dungeonCount(r.c, r.lv), r.n];
+      case 'artr': return [this.artCount(r.rank), r.n];
+      case 'tier': return [Math.min(r.v, this.d.evo[r.c || this.game.player.profile.classId] || 0), r.v];
       case 'kills': return [this.c('k:' + r.mon), r.n];
       case 'dcount': return [Object.keys(st.dungeons?.cleared || {}).length, r.n];
       case 'wboss': return [WORLD_BOSSES.filter((w) => g.bosses?.d.slain[w.id]).length, r.n];
-      case 'art': return [this.exp.artifacts?.d.owned.length || 0, r.n];
+      case 'art': return [this.artCount(), r.n];
       case 'boss': if (r.id === 'fate_dragonlord' && F?.d.route.dragon === 'ally') return [this.dragonDone() ? 4 : (F.d.flags.gods?.slain?.length || 0), 4]; return [this.met(r) ? 1 : 0, 1];
       case 'bond': { const s = F?.d.h[r.k]; return r.persona ? [s?.persona ? 1 : 0, 1] : [s?.stage || 0, r.s]; }
       case 'squad': return [g.party?.d.heroes?.length || 0, r.n];
@@ -163,18 +209,19 @@ export class Unlocks {
   text(r) {
     switch (r.t) {
       case 'lv': return `Reach Lv ${r.v}`;
-      case 'combo': {
-        const n = r.n.toLocaleString();
-        if (r.arch === 'bow') return `Land ${n} Bow hits (your mana arrows count whatever weapon you hold)`;
-        const fam = ARCH_NAME[r.arch], own = WPN_NAME[r.w];
-        return `${own ? `Land ${n} hits with your ${own}` : `Land ${n} hits with a ${fam}`} (${own && fam !== own ? `any ${fam} counts; ` : ''}attacks, skills and lingering damage all count)`;
-      }
+      case 'combo': return `Land ${r.n.toLocaleString()} hits with a ${ARCH_NAME[r.arch]}`;
+      case 'chits': { const w = CLASSES[r.c]?.weapon, fam = ARCH_NAME[classArch(r.c)], own = WPN_NAME[w]; return `Land ${r.n.toLocaleString()} hits as a ${CLASSES[r.c]?.name || r.c} wielding your ${own}${fam !== own ? ` (any ${fam})` : ''} — attacks, skills and lingering damage count`; }
+      case 'cboss': { const R = rankByKey(r.rank); return `Defeat ${r.n} different ${R.icon} ${R.name}-rank${r.rank === 'eternal' ? '' : ' or stronger'} boss${r.n > 1 ? 'es' : ''} as a ${CLASSES[r.c]?.name || r.c}`; }
+      case 'cbossid': return `Defeat Vaelthrax, the Demon Lord (✦✦ Sovereign) as a ${CLASSES[r.c]?.name || r.c}`;
+      case 'cdungeon': return r.lv >= 999 ? `Clear Abyss Layer VII (Lv 999) as a ${CLASSES[r.c]?.name || r.c}` : `Clear ${r.n} dungeon${r.n > 1 ? 's' : ''} of Lv ${r.lv}+ as a ${CLASSES[r.c]?.name || r.c}`;
+      case 'artr': return `including ${r.n} of rank ${r.rank} or higher`;
+      case 'tier': return `Reach evolution tier ${r.v + 1} (${TIER_LABEL[r.v]})`;
       case 'kills': return `Defeat ${r.n.toLocaleString()} ${monName(r.mon)}`;
       case 'dungeon': { const D = DUNGEONS.find((d) => d.id === r.id); return `Clear the dungeon ${D?.name || r.id} (Lv ${D?.level ?? '?'})`; }
       case 'dcount': return `Clear ${r.n} different dungeons`;
       case 'boss': return r.id === 'fate_dragonlord' ? 'Defeat the Dragon Lord Aethelgard (Lv 960) — or, if you allied with him, defeat all Four Gods' : `Defeat ${BOSS_LIST.find((b) => b.id === r.id)?.name || r.id}${r.id === 'wb_demonlord' ? ' (Lv 820)' : ''}`;
       case 'wboss': return `Defeat ${r.n} World Boss${r.n > 1 ? 'es' : ''}`;
-      case 'art': return `Own ${r.n} artifact${r.n > 1 ? 's' : ''}`;
+      case 'art': return `Own ${r.n} unique artifact${r.n > 1 ? 's' : ''}`;
       case 'bond': return r.persona ? `Unlock ${HEROINES[r.k].name}'s Secret Persona` : `Reach bond chapter ${r.s}/4 with ${HEROINES[r.k].name}`;
       case 'squad': return `Recruit ${r.n} squad hero`;
       case 'heroines': return `Recruit ${r.n} heroines`;
@@ -196,9 +243,9 @@ export class Unlocks {
     if (ci >= 0) return { t: 'lv', v: CLASS_SKILL_LEVELS[ci], cls: true };
     if (cls && id === cls.ultimate) return { t: 'lv', v: ULT_LEVEL, cls: true };
     const E = EVOLUTION[pl.profile.classId];
-    if (E?.skills.includes(id)) return { ...EVO_REQ[pl.profile.classId][1], evo: 1 };
-    if (E?.ult === id) return { ...EVO_REQ[pl.profile.classId][2], evo: 2 };
-    const sig = SIG[pl.profile.classId]?.indexOf(id) ?? -1; if (sig >= 0) return { ...EVO_REQ[pl.profile.classId][4 + sig], evo: 4 + sig };
+    if (E?.skills.includes(id)) return { t: 'tier', v: 1, evo: 1 };   // Task 6: evolution skills unlock with the tier itself
+    if (E?.ult === id) return { t: 'tier', v: 2, evo: 2 };
+    const sig = SIG[pl.profile.classId]?.indexOf(id) ?? -1; if (sig >= 0) return { t: 'tier', v: 4 + sig, evo: 4 + sig };
     return SKILL_REQ.get(id);
   }
   skillUnlocked(id) { return !this.locked || this.game.player.progress.unlocked.includes(id); }

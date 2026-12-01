@@ -37,7 +37,7 @@ export const StatusEffects = {
         if (s.acc >= 0.5) {
           s.acc -= 0.5;
           const base = Math.max(4, (s.src?.atk || 12) * 1.2);
-          const dmg = (base * 0.5 + ent.maxHp * d.dot * (ent.isBoss ? 0.15 : 0.5)) * s.power;
+          const dmg = (base * 0.5 + ent.maxHp * d.dot * (ent.dotMul ?? (ent.isBoss ? 0.15 : 0.5))) * s.power;
           world.damage(ent, dmg, { source: s.src, element: null, dot: true, color: d.color, noStatus: true, noKnock: true });
           if (key === 'drain' && s.src?.gainMana) s.src.gainMana(dmg * 0.15);
           if (key === 'bleed' && s.src?.heal && s.src.alive) s.src.heal(dmg * 0.1, true);

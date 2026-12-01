@@ -20,6 +20,7 @@ import { CombatFeel } from '../world/CombatFeel.js';
 import { Squad } from '../character/Squad.js';
 import { Fates } from '../story/Fates.js';
 import { LevelSystem } from '../core/LevelCap.js';
+import { BossRanks } from '../world/BossRanks.js';
 import { Academy } from '../story/Academy.js';
 import { WorldRules } from '../world/WorldRules.js';
 import { AnimeCombat } from '../combat/AnimeCombat.js';
@@ -104,6 +105,7 @@ export class Expansion {
     this.sheathe = new Sheathe(game, this);            // Patch 7.5: draw / sheathe weapon (R)
     this.chapters = new StoryChapters(game, this);     // Patch 7.5: 28-chapter branching main story
     this.deepLook = new DeepCreator(game, this);       // Expansion 8: deep 3D character creator + Randomize
+    this.ranks = new BossRanks(game, this);            // Task 6: boss ranks (Ferocious → Eternal), rank combat & rewards
     this.evo6 = new Evolution6(game, this);            // Expansion 8: 6-tier class evolutions to Lv 1000
     this.models = new ModelLook(game, this);           // Expansion 8.1: Smooth Procedural / 3D Models look switch
     this.toolbar = new HudToolbar(game);               // Expansion 8: collapsible top-right toolbar (built last)
@@ -270,7 +272,7 @@ export class Expansion {
     this.residents.update(dt);
     this.cityLife.update(dt);
     this.legion.update(dt); this.royal.update(dt); this.factions.update(dt); this.classes.update();
-    this.artifacts.update(dt); this.combat.update(dt); this.squad.update(); this.fates.update(dt); this.levels.update(dt); this.academy.update(dt); this.rules.update(dt); this.combat5.update(dt); this.sound.update(dt); this.unlocks.update(dt); this.tome.update(dt); this.origins.update(); this.sheathe.update(); this.chapters.update(dt); this.evo6.update(dt); this.models.update(dt);
+    this.artifacts.update(dt); this.combat.update(dt); this.squad.update(); this.fates.update(dt); this.levels.update(dt); this.academy.update(dt); this.rules.update(dt); this.combat5.update(dt); this.sound.update(dt); this.unlocks.update(dt); this.tome.update(dt); this.origins.update(); this.sheathe.update(); this.chapters.update(dt); this.evo6.update(dt); this.models.update(dt); this.ranks.update(dt);
     this.cities.update(dt, g.elapsed);
     if (this.buff > 0) this.buff -= dt;
     // chrono snapshots: only in calm moments, never while a boss is near

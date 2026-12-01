@@ -12,7 +12,7 @@ import { HABITATS } from '../world/WorldRules.js';
 import { CLASS_SKILL_LEVELS, ULT_LEVEL } from '../core/Progression.js';
 import { reqFor } from '../core/LevelCap.js';
 import { archetypeOf } from '../combat/AnimeCombat.js';
-import { SKILL_REQ, EVO_REQ, FEATURES, ARCH_NAME, monName } from './Unlocks.js';
+import { SKILL_REQ, EVO_REQ, FEATURES, ARCH_NAME, monName, classArch } from './Unlocks.js';
 import { TIER_LV, TIER_LABEL, TIER_MUL, TIER_NAMES, SIG, PASSIVE_TEXT } from './EvolutionData.js';
 
 // ================================================================================================
@@ -318,24 +318,30 @@ class TomeUI extends Window {
     this.on('[data-pg]', 'click', (n2) => { this.page[tab] = p + +n2.dataset.pg; this.list(); L.scrollTop = 0; this.body.scrollTop = 0; }, L);
   }
   // Task 4: say plainly when the weapon in hand does not feed the next evolution trial's hit counter
+  // Task 6: the class weapon hit trial — say plainly whether the weapon in hand counts
   weaponHint(k, curT) {
-    const pl = this.game.player, r = EVO_REQ[k]?.[curT + 1], c = r?.of?.find((x) => x.t === 'combo'); if (!c) return '';
-    const held = archetypeOf(pl.weaponType);
-    if (c.arch === 'bow') return '<div class="s muted">🏹 Your mana arrows count as Bow hits whatever weapon you hold.</div>';
-    return held === c.arch ? `<div class="s muted">✔ Your equipped weapon counts toward the next trial's hits (${ARCH_NAME[c.arch]}).</div>`
-      : `<div class="s" style="color:#ffb060">⚠ Your equipped ${pl.weaponType.charAt(0).toUpperCase() + pl.weaponType.slice(1)} does NOT count toward the next trial — hold a ${ARCH_NAME[c.arch]}.</div>`;
+    const pl = this.game.player, r = EVO_REQ[k]?.[curT + 1], c = r?.of?.find((x) => x.t === 'chits'); if (!c) return '';
+    const need = classArch(k), held = archetypeOf(pl.weaponType), nm = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+    return held === need ? `<div class="s muted">✔ Your equipped ${nm(pl.weaponType)} counts toward this class's hit trial (${ARCH_NAME[need]}).</div>`
+      : `<div class="s" style="color:#ffb060">⚠ Your equipped ${nm(pl.weaponType)} does NOT count toward the ${esc(CLASSES[k].name)} hit trial — hold a ${ARCH_NAME[need]}.</div>`;
+  }
+  // every condition of the next tier with its progress, so the player sees exactly what is missing
+  trialBreakdown(k, tier) {
+    const U = this.T.U, r = EVO_REQ[k]?.[tier]; if (!r) return '';
+    const rows = (r.of || [r]).map((x) => { const [a, b] = U.prog(x), ok = U.met(x); return `<li style="color:${ok ? '#9be36a' : '#ffd0a0'}">${ok ? '✔' : '✖'} ${esc(U.text(x))} <span class="muted">(${Math.min(a, b).toLocaleString()}/${b.toLocaleString()})</span></li>`; }).join('');
+    return `<div class="s"><b>Next: Tier ${tier + 1} — what is still missing</b><ul style="margin:4px 0 0 16px;padding:0">${rows}</ul></div>`;
   }
   classes(B) {
     const T = this.T, U = T.U, pl = this.game.player, mine = pl.profile.classId;
-    B.innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:6px">Read live from the class registry. Evolution tiers need both a level and a trial; your current class's progress is shown.</div><div class="cards">${Object.keys(CLASSES).map((k) => {
+    B.innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:6px">Every class evolves on its own: hits with the class weapon, bosses and dungeons count only for the class you were playing. Artifacts are a shared collection. Your current class's next trial is broken down below.</div><div class="cards">${Object.keys(CLASSES).map((k) => {
       const C = CLASSES[k], E = EVOLUTION[k], S = C.stats || {}, ev = U.d.evo[k] || 0;
       const curT = this.T.exp.evo6?.tier(k) ?? ev;
       const extra = (i) => (i === 1 ? ` · adds ${E.skills.map((id) => SKILL_MAP.get(id)?.name).join(', ')}` : i === 2 ? ` · ultimate ${SKILL_MAP.get(E.ult)?.name || '—'}` : i >= 4 ? ` · signature ${SKILL_MAP.get(SIG[k]?.[i - 4])?.name || '—'}` : '');
-      const tiers = E ? (TIER_NAMES[k] || E.names).map((n, i) => `<div class="evo-tier">${i === 0 ? '🟢' : (k === mine && (curT >= i || (!U.locked && i <= curT))) ? '✅' : '🔒'} <b>Tier ${i + 1} · ${TIER_LABEL[i]}: ${n}</b> <span class="muted">(Lv ${TIER_LV[i]} · ×${TIER_MUL[i]} stats)</span><br><span class="muted">${i ? `Trial: ${esc(U.text(EVO_REQ[k][i]))}${extra(i)}` : 'Available from the start'} — ${PASSIVE_TEXT[i]}</span></div>`).join('') : '';
-      return `<div class="card" style="${k === mine ? 'border-color:#ffd36a' : ''}"><div class="t">${esc(C.name)}${k === mine ? ' ✦ (you)' : ''}</div>
+      const tiers = E ? (TIER_NAMES[k] || E.names).map((n, i) => `<div class="evo-tier">${i === 0 ? '🟢' : curT >= i ? '✅' : '🔒'} <b>Tier ${i + 1} · ${TIER_LABEL[i]}: ${n}</b> <span class="muted">(Lv ${TIER_LV[i]} · ×${TIER_MUL[i]} stats)</span><br><span class="muted">${i ? `Trial: ${esc(U.text(EVO_REQ[k][i]))}${extra(i)}` : 'Available from the start'} — ${PASSIVE_TEXT[i]}</span></div>`).join('') : '';
+      return `<div class="card" style="${k === mine ? 'border-color:#ffd36a' : ''}"><div class="t">${esc(C.name)}${k === mine ? ' ✦ (you)' : ''} <span class="muted" style="font-size:12px">· Tier ${curT + 1}/6 ${esc(TIER_NAMES[k]?.[curT] || '')}</span></div>
         <div class="s"><b>Role:</b> ${ROLE[k] || '—'} · <b>Weapon:</b> ${C.weapon} · <b>Element:</b> ${ELEMENTS[C.element]?.name || C.element}<br><b>Stats:</b> HP ${S.hp} · MP ${S.mp} · ATK ${S.atk} · SPD ×${S.spd}<br>${esc(C.desc || '')}</div>
         <div class="s"><b>Signature skills:</b> ${(C.skills || []).map((id, i) => `${SKILL_MAP.get(id)?.name || id} (Lv ${CLASS_SKILL_LEVELS[i]})`).join(' · ')} · <b>Ultimate:</b> ${SKILL_MAP.get(C.ultimate)?.name || '—'} (Lv ${ULT_LEVEL})</div>
-        <div class="s">${tiers}</div>${k === mine ? this.weaponHint(k, curT) : ''}</div>`;
+        ${k === mine && curT < 5 ? this.trialBreakdown(k, curT + 1) + this.weaponHint(k, curT) : ''}<div class="s">${tiers}</div></div>`;
     }).join('')}</div>`;
   }
   skills(B) {

@@ -1,0 +1,248 @@
+import * as THREE from 'three';
+import { bus } from '../core/EventBus.js';
+import { REGIONS } from './Regions.js';
+import { HEROINES } from '../story/HeroineData.js';
+import { pick, rand } from '../core/utils.js';
+
+// ================================================================================================
+// Task 6 · Boss Ranks. Six ranks — Ferocious, Predator, Tyrant, Cataclysm, Sovereign, Eternal — are
+// given to every boss (world bosses, mini-bosses, dungeon / Abyss / Red Gate guardians, story bosses,
+// the Academy sentinels, ruin wardens, bounties and legion generals). A rank sets:
+//   • durability & damage, normalised to a reference hero of the boss's own level (so a Lv 22 world
+//     boss and a Lv 999 Abyss lord feel like their rank, not like their raw level formula);
+//   • resistance to %-max-HP damage-over-time;
+//   • telegraphed signature attacks (each rank adds its own on top of the ranks below);
+//   • phase breaks, enrage, barriers and the Eternal Judgment;
+//   • rewards (first victory vs repeat victory) and which evolution trials the kill counts for.
+// Nothing here adds a boss; every attack reuses BossDirector zones (red telegraph circles).
+// ================================================================================================
+export const RANKS = [
+  { key: 'ferocious', name: 'Ferocious', icon: '◆', color: '#7fe07a', hits: 40, die: 12, dot: 0.15, cad: 9.0, sig: 0.2, gold: 40, desc: 'Entry-level boss. Real fight, basic telegraphed slams.' },
+  { key: 'predator', name: 'Predator', icon: '◆◆', color: '#ffd23a', hits: 60, die: 7, dot: 0.12, cad: 7.5, sig: 0.4, gold: 90, desc: 'Aggressive hunter. Telegraphed pounces hit hard — come prepared.' },
+  { key: 'tyrant', name: 'Tyrant', icon: '◆◆◆', color: '#ff8a2a', hits: 90, die: 5, dot: 0.1, cad: 6.5, sig: 0.5, gold: 200, desc: 'Crushing blows and an enrage at half HP. Mistakes are punished.' },
+  { key: 'cataclysm', name: 'Cataclysm', icon: '✦', color: '#ff3a5a', hits: 130, die: 4, dot: 0.08, cad: 6.0, sig: 0.6, gold: 450, desc: 'Area-denial fields and phase breaks at 66% and 33% HP.' },
+  { key: 'sovereign', name: 'Sovereign', icon: '✦✦', color: '#c070ff', hits: 180, die: 3.2, dot: 0.06, cad: 5.5, sig: 0.7, gold: 1000, desc: 'Barriers at each phase, cross-shaped Royal Decrees, relentless pressure.' },
+  { key: 'eternal', name: 'Eternal', icon: '✦✦✦', color: '#fff3a0', hits: 250, die: 2.6, dot: 0.04, cad: 5.0, sig: 0.8, gold: 2500, desc: 'Eternal Judgment: a lethal arena blast — stand at its feet or get out.' },
+];
+export const RANK_IDX = Object.fromEntries(RANKS.map((r, i) => [r.key, i]));
+export const rankByKey = (k) => RANKS[RANK_IDX[k] ?? 0];
+
+// Reference hero measured in-game (Task 6 calibration): swordsman, gear tier min(4, Lv/6) on every slot,
+// evolution tier reached at its level, no artifacts. [Lv, ATK, Max HP, DEF, damage reduction]
+const REF = [[1, 30.1, 196, 31, 0], [5, 38.6, 301, 39, 0], [10, 59.4, 468, 62.1, 0], [20, 135.3, 920, 134.3, 0], [30, 208.9, 1333, 198.7, 0], [50, 374.3, 2542, 264, 0], [80, 597.2, 4109, 333.4, 0], [120, 895.3, 5957, 428.5, 0], [160, 1572.2, 9944, 598.1, 0], [220, 2373.4, 13850, 770.9, 0], [300, 3689, 19492, 1012.5, 0], [400, 6877.4, 32690, 1599, 0.15], [500, 9858, 42920, 2007, 0.15], [650, 20430.6, 80011, 3552, 0.15], [820, 30611.1, 109207, 4631.8, 0.15], [1000, 81781.9, 216039, 8814, 0.15]];
+export function refHero(L) {
+  L = Math.max(1, Math.min(1000, L));
+  let i = 0; while (i < REF.length - 2 && REF[i + 1][0] < L) i++;
+  const a = REF[i], b = REF[i + 1], t = (L - a[0]) / (b[0] - a[0]);
+  const lg = (x, y) => Math.exp(Math.log(x) + (Math.log(y) - Math.log(x)) * t);
+  return { atk: lg(a[1], b[1]), hp: lg(a[2], b[2]), def: a[3] + (b[3] - a[3]) * t, red: a[4] + (b[4] - a[4]) * t };
+}
+const HIT_K = 1.6;            // average basic hit ≈ 1.6 × ATK (measured: 1.3 at Lv 30 … 2.2 at Lv 400, crits & finishers)
+const ENEMY_HIT_K = 1.2;      // average enemy attack multiplier (atk.dmg)
+
+// --------------------------------------------------------------------------------- rank assignment
+const band = (L, cuts) => { let i = 0; while (i < cuts.length && L >= cuts[i]) i++; return RANKS[i].key; };
+const GUARDIAN_CUTS = [15, 45, 200, 450, 900];          // dungeon & Abyss guardians by dungeon level
+const ELITE_CUTS = [14, 60, 200, 450];                  // named elites by their own level
+export function guardianRank(level) { return band(level, GUARDIAN_CUTS); }
+export const ELITE_CUTS_BAND = (level) => band(level, ELITE_CUTS);
+export const FIXED_RANK = {
+  wb_dragon: 'tyrant', wb_lich: 'tyrant', wb_behemoth: 'tyrant', wb_titan: 'tyrant', wb_azgaroth: 'tyrant', wb_demonlord: 'sovereign',
+  fate_dragonlord: 'eternal', fate_god_solaria: 'eternal', fate_god_kragmor: 'eternal', fate_god_sylvaine: 'eternal', fate_god_morthis: 'eternal', hb_celestia: 'eternal',
+  dg_redgate: 'tyrant', acad_vault_0: 'predator', acad_vault_1: 'cataclysm',
+};
+const BIOME_NAME = { dragon: 'Dragon Archipelago', calamity: 'Calamity Continent' };
+export class BossRanks {
+  constructor(game, exp) {
+    this.game = game; this.exp = exp;
+    exp.d.br = exp.d.br || { first: {}, kills: {} };   // first victories & kill counts per boss id
+    this.d = exp.d.br; this.t = 0; this.live = new Set();
+    bus.on('kill', (e) => this.onKill(e));
+    this.patchHud();
+  }
+  // ---- identity ------------------------------------------------------------------------------
+  bossId(e) {
+    if (e._bid) return e._bid;
+    const D = this.game.dungeon?.active, W = e.worldBoss, El = e.elite;
+    let id = W?.id || El?.id || null;
+    if (id === 'fg') id = `fg_${D?.id || 'dungeon'}`;
+    if (!id) {
+      const n = e.name || '';
+      id = /Reliquary Warden/.test(n) ? 'ruin_warden' : /^🎯/.test(n) ? `bounty_${n.replace(/\W+/g, '_')}` : (e.isBoss && /General/.test(n)) ? 'legion_general' : `boss_${e.type}`;
+    }
+    return (e._bid = id);
+  }
+  rankFor(e) {
+    const id = this.bossId(e), D = this.game.dungeon?.active;
+    if (FIXED_RANK[id]) return FIXED_RANK[id];
+    if (id.startsWith('hb_')) return 'cataclysm';
+    if (id.startsWith('dg_')) return guardianRank(D?.level ?? e.level);
+    if (id.startsWith('fg_')) { const r = RANK_IDX[guardianRank(D?.level ?? e.level)]; return RANKS[Math.max(0, r - 1)].key; }
+    if (id === 'ruin_warden' || id === 'legion_general') return 'predator';
+    if (id.startsWith('bounty_')) return e.level >= 14 ? 'predator' : 'ferocious';
+    if (id.startsWith('mb_') || id.startsWith('acad_')) return band(e.level, ELITE_CUTS);
+    return band(e.level, ELITE_CUTS);
+  }
+  faction(e) {
+    const id = this.bossId(e), g = this.game, D = g.dungeon?.active, T = e.fateTag;
+    if (id.startsWith('fate_god_') || T?.kind === 'god') return 'The Four World Gods';
+    if (id === 'fate_dragonlord') return 'Dragon Archipelago';
+    if (id === 'hb_celestia') return 'Interdimensional Shrine';
+    if (id.startsWith('hb_')) { const H = HEROINES[id.slice(3)]; return H ? `${REGIONS[H.home]?.short || BIOME_NAME[H.home] || 'Astraea'} · Corrupted Heroine` : 'Corrupted Heroine'; }
+    if (id.startsWith('acad_')) return 'Royal Grand Academy';
+    if (id === 'legion_general') return 'Enemy Legion';
+    if (id === 'ruin_warden') return 'Ancient Ruins';
+    if (id.startsWith('bounty_')) return 'Wanted · Bounty Board';
+    if (id === 'dg_redgate' || D?.id === 'redgate') return 'Red Gate Rift';
+    if (D?.id?.startsWith('abyss')) return 'The Abyss';
+    if (D) return REGIONS[D.region]?.short || BIOME_NAME[D.region] || 'Labyrinth';
+    if (e.worldBoss?.region) return REGIONS[e.worldBoss.region]?.short || 'Astraea';
+    return this.regionName(e.home?.x ?? e.pos.x, e.home?.z ?? e.pos.z);
+  }
+  regionName(x, z) {
+    const b = this.game.planet?.biomeAt?.(x, z); if (BIOME_NAME[b]) return BIOME_NAME[b];
+    const R = this.exp.rules?.habitatAt?.(x, z); if (R) return R;
+    let best = null, bd = Infinity; for (const r of Object.values(REGIONS)) { const d = Math.hypot(x - r.x, z - r.z) / r.r; if (d < bd) { bd = d; best = r; } }
+    return bd < 1.4 ? best.short : 'The Wilds';
+  }
+  isRankable(e) { return e && e.alive && e.team === 'enemy' && !e.tourney && (e.worldBoss || e.elite); }
+
+  // ---- apply a rank once, the first time the boss is seen ---------------------------------
+  apply(e) {
+    const key = this.rankFor(e), R = rankByKey(key), L = Math.max(1, e.level || 1), H = refHero(L);
+    e.rank = key; e.rankFaction = this.faction(e);
+    // durability: R.hits average basic hits from a reference hero of the boss's level (after its DEF)
+    const frac = e.maxHp ? e.hp / e.maxHp : 1, phaseMul = (e.phases || 1) > 1 ? 1.1 : 1;
+    e.maxHp = Math.round(R.hits * phaseMul * H.atk * HIT_K * 100 / (100 + (e.def || 0)));
+    e.hp = Math.max(1, Math.round(e.maxHp * frac));
+    // damage: a basic attack takes 1/R.die of the reference hero's HP (after the hero's DEF)
+    this.mit = (h) => 100 / (100 + h.def) * (1 - h.red);
+    e.atk = H.hp / R.die / ENEMY_HIT_K / this.mit(H);
+    e.dotMul = R.dot;                                          // %-max-HP DoT resistance
+    e.speed *= 1 + RANK_IDX[key] * 0.05;                       // higher ranks press harder
+    e._rk = { R, H, t: rand(2.5, 4), phase: 0, enraged: false, judge: 12, seen: false };
+    this.live.add(e);
+  }
+  sigDmg(e, f) { const rk = e._rk; return rk.H.hp * f / this.mit(rk.H); }   // raw damage that removes f of the reference HP
+  say(e, text, color) { const g = this.game; g.fx.damageNumber(e.pos.clone().setY(e.pos.y + e.height + 1.2), `⚠ ${text}`, { color: color || e._rk.R.color, crit: true }); }
+
+  // ---- signature attacks (all telegraphed with BossDirector zones) -------------------------
+  act(e, tgt) {
+    const B = this.game.bosses, rk = e._rk, R = rk.R, i = RANK_IDX[e.rank], col = new THREE.Color(R.color).getHex();
+    const moves = ['slam'];
+    if (i >= 1) moves.push('pounce', 'pounce');
+    if (i >= 2) moves.push('crush');
+    if (i >= 3) moves.push('field');
+    if (i >= 4) moves.push('decree');
+    const m = pick(moves), v = new THREE.Vector3();
+    e.startAction?.(m === 'slam' || m === 'crush' ? 'attack' : 'roar', 0.9);
+    switch (m) {
+      case 'slam': this.say(e, 'SAVAGE SLAM'); B.zone(tgt.pos, 4.5, 1.35, this.sigDmg(e, R.sig * 0.6), e, col, { knock: 8 }); break;
+      case 'pounce': {
+        this.say(e, 'POUNCE');
+        const dir = v.set(tgt.pos.x - e.pos.x, 0, tgt.pos.z - e.pos.z).normalize().clone();
+        for (let k = 1; k <= 6; k++) B.zone(e.pos.clone().addScaledVector(dir, k * 3.2), 2.6, 1.0 + k * 0.05, this.sigDmg(e, R.sig), e, col, { knock: 12 });
+        this.game.caster.after(1.25, () => { if (e.alive) { e.pos.addScaledVector(dir, 14); e.pos.y = this.game.world.getHeight(e.pos.x, e.pos.z); } });
+        break;
+      }
+      case 'crush': this.say(e, `${R.name.toUpperCase()}'S CRUSH`); B.zone(tgt.pos, 6.5, 1.55, this.sigDmg(e, R.sig), e, col, { knock: 16 }); break;
+      case 'field': {
+        this.say(e, 'CATACLYSM FIELD');
+        const spots = [0, 1, 2].map(() => tgt.pos.clone().add(v.set(rand(-9, 9), 0, rand(-9, 9))));
+        for (let w = 0; w < 3; w++) for (const s of spots) B.zone(s, 4.2, 1.3 + w * 1.6, this.sigDmg(e, R.sig * 0.4), e, col, { knock: 6 });
+        break;
+      }
+      case 'decree': {
+        this.say(e, 'ROYAL DECREE');
+        for (let a = 0; a < 4; a++) { const d = v.set(Math.sin(a * Math.PI / 2 + e.facing), 0, Math.cos(a * Math.PI / 2 + e.facing)).clone(); for (let k = 1; k <= 7; k++) B.zone(e.pos.clone().addScaledVector(d, k * 3.6), 2.8, 1.3 + k * 0.04, this.sigDmg(e, R.sig), e, col, { knock: 10 }); }
+        break;
+      }
+      default: break;
+    }
+  }
+  judgment(e) {   // Eternal: a lethal arena blast with a safe ring at the boss's feet
+    const g = this.game, R = e._rk.R;
+    this.say(e, 'ETERNAL JUDGMENT — STAND AT ITS FEET OR GET OUT', '#ffffff');
+    bus.emit('toast', { text: `⚠ ${e.name}: ETERNAL JUDGMENT in 2.5 s — stand right next to it, leave the circle, or dodge through it!`, color: '#fff3a0' });
+    e.startAction?.('roar', 2.4);
+    g.bosses.zone(e.pos, 26, 2.5, this.sigDmg(e, 1.25), e, new THREE.Color(R.color).getHex(), { inner: 4.5, knock: 20 });
+  }
+  phaseBreak(e, n) {
+    const g = this.game, R = e._rk.R, i = RANK_IDX[e.rank];
+    e.invuln = Math.max(e.invuln || 0, 1.5); e.atk *= 1.08;
+    g.fx.ring(e.pos, new THREE.Color(R.color).getHex(), 18, 0.8); g.rig.addShake(0.4);
+    for (const h of g.world.hostilesOf(e.team)) { const d = h.pos.distanceTo(e.pos); if (d < 10) h.knockback?.(h.pos.clone().sub(e.pos).setY(0.6).normalize(), 14); }
+    if (i >= 4) { e.shield = Math.max(e.shield || 0, e.maxHp * 0.1); this.say(e, 'SOVEREIGN AEGIS — BREAK THE BARRIER'); }
+    bus.emit('toast', { text: `${R.icon} ${e.name} — ${n === 1 ? 'PHASE II' : 'FINAL PHASE'}${i >= 4 ? ' · a barrier shields it' : ''}`, color: R.color });
+  }
+
+  // ---- per frame -------------------------------------------------------------------------------
+  update(dt) {
+    const g = this.game, pl = g.player;
+    this.t -= dt;
+    if (this.t <= 0) {
+      this.t = 0.4;
+      for (const e of g.world.entities) if (!e.rank && this.isRankable(e)) this.apply(e);
+    }
+    if (g.mode !== 'play') return;
+    for (const e of this.live) {
+      if (!e.alive || e.removeMe) { this.live.delete(e); continue; }
+      const rk = e._rk, R = rk.R, i = RANK_IDX[e.rank], tgt = e.target;
+      if (!rk.seen && pl.alive && e.pos.distanceTo(pl.pos) < 55) {
+        rk.seen = true;
+        bus.emit('toast', { text: `${R.icon} ${R.name.toUpperCase()}-RANK BOSS · ${e.name} · ${e.rankFaction} — ${R.desc}`, color: R.color });
+      }
+      if (!tgt?.alive || e.stunned || e.pos.distanceTo(tgt.pos) > 40) continue;
+      // phase breaks (Cataclysm+, for bosses without their own phase system) & enrage (Tyrant+)
+      const f = e.hp / e.maxHp;
+      if (i >= 3 && (e.phases || 1) <= 1) { const want = f < 0.34 ? 2 : f < 0.67 ? 1 : 0; if (want > rk.phase) { rk.phase = want; this.phaseBreak(e, want); } }
+      else if (i >= 4 && (e.phases || 1) > 1 && (e.phase || 1) - 1 > rk.phase) { rk.phase = (e.phase || 1) - 1; e.shield = Math.max(e.shield || 0, e.maxHp * 0.1); this.say(e, 'SOVEREIGN AEGIS — BREAK THE BARRIER'); }
+      if (i >= 2 && !rk.enraged && f < 0.5) { rk.enraged = true; e.enraged = true; e.speed *= 1.2; this.say(e, 'ENRAGED'); }
+      rk.t -= dt * (rk.enraged ? 1.35 : 1);
+      if (rk.t <= 0) { rk.t = R.cad * rand(0.85, 1.15); this.act(e, tgt); }
+      if (i >= 5) { rk.judge -= dt; if (rk.judge <= 0) { rk.judge = rand(18, 22); this.judgment(e); } }
+    }
+  }
+
+  // ---- rewards: first victory vs repeat ----------------------------------------------------------
+  onKill(e) {
+    if (!e.rank || e.lastHitBy?.team !== 'player') return;
+    const g = this.game, id = this.bossId(e), R = rankByKey(e.rank), i = RANK_IDX[e.rank], first = !this.d.first[id];
+    this.d.kills[id] = (this.d.kills[id] || 0) + 1;
+    const lv = Math.max(1, e.level || 1), gold = Math.round(R.gold * (1 + lv / 20) * (first ? 3 : 1));
+    g.player.addGold?.(gold, true);
+    const MATS = [['wolf_pelt', 'spirit_essence'], ['spirit_essence', 'mithril_ore'], ['mithril_ore', 'golem_heart'], ['adamantite', 'dragon_scale'], ['dragon_scale', 'abyss_shard'], ['abyss_shard', 'demon_horn']][i];
+    for (const m of MATS) g.inventory?.add?.(m, (first ? 3 : 1) + i, true);
+    if (first) {
+      this.d.first[id] = { at: Date.now(), rank: e.rank, name: e.name, lv };
+      g.player.addXp?.(Math.round(80 * (i + 1) * (1 + lv * 0.35)));
+      this.exp.banner?.(`${R.icon} FIRST VICTORY · ${R.name.toUpperCase()}-RANK`, `${e.name.toUpperCase()} · +${gold.toLocaleString()} GOLD · ${MATS.join(' & ').replace(/_/g, ' ').toUpperCase()}`, R.color);
+    } else bus.emit('toast', { text: `${R.icon} ${R.name} spoils: +${gold.toLocaleString()} gold, ${MATS.map((m) => m.replace(/_/g, ' ')).join(' & ')} ×${1 + i}`, color: R.color });
+    bus.emit('bossRankKill', { e, id, rank: e.rank, first });
+  }
+  slainAtLeast(minRank) { let n = 0; for (const v of Object.values(this.d.first)) if (RANK_IDX[v.rank] >= RANK_IDX[minRank]) n++; return n; }
+
+  // ---- UI: boss bar shows name · rank · faction · HP ---------------------------------------------
+  patchHud() {
+    const hud = this.game.ui?.hud; if (!hud?.update) return;
+    const up = hud.update.bind(hud), E = hud.els;
+    const bar = E?.boss; if (!bar) return;
+    const badge = document.createElement('div'); badge.className = 'boss-rank'; bar.insertBefore(badge, bar.firstChild);
+    hud.update = (...a) => {
+      const r = up(...a);
+      if (!bar.classList.contains('hidden')) {
+        const g = this.game, pl = g.player, bossy = (e) => (e.isBoss || e.elite || e.tourney) && e.alive && e.team === 'enemy';
+        const b = (pl.lockTarget && bossy(pl.lockTarget)) ? pl.lockTarget : g.world.entities.find((e) => bossy(e) && e.pos.distanceToSquared(pl.pos) < 80 * 80);
+        const R = b?.rank && rankByKey(b.rank);
+        badge.style.display = R ? '' : 'none';
+        if (R) {
+          const html = `<b style="color:${R.color};border-color:${R.color}">${R.icon} ${R.name.toUpperCase()}-RANK</b><span>${b.rankFaction || ''}</span>`;
+          if (badge._h !== html) { badge.innerHTML = html; badge._h = html; }
+          bar.style.setProperty('--rank', R.color); bar.dataset.rank = R.key;
+          if (E.bossT && !E.bossT.textContent.includes('%')) E.bossT.textContent += `  ·  ${Math.max(0, Math.ceil(b.hp / b.maxHp * 100))}%`;
+        } else delete bar.dataset.rank;
+      }
+      return r;
+    };
+  }
+}

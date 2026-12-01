@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { Window } from '../ui/Window.js';
 import { bus } from '../core/EventBus.js';
+import { MINI_BOSSES, WORLD_BOSSES } from '../world/Bosses.js';
+import { DUNGEONS } from '../world/Regions.js';
+import { ABYSS } from '../expansion/Realms.js';
+import { NOBLE_HOUSES } from '../world/Townscape.js';
 
 // ================================================================================================
 // Expansion 3 · 50 named Artifacts (F → SSS). Each has stat multipliers and one special effect.
@@ -9,7 +13,6 @@ import { bus } from '../core/EventBus.js';
 // ================================================================================================
 export const RANKS = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
 export const RANK_COLOR = { F: '#9a9a9a', E: '#8ad08a', D: '#60c0ff', C: '#4a8aff', B: '#c070ff', A: '#ff70b0', S: '#ffb340', SS: '#ff6040', SSS: '#ffe060' };
-const RK = Object.fromEntries(RANKS.map((r, i) => [r, i]));
 // effect kinds (all handled by ArtifactSystem below)
 const FX = {
   chain: (v) => `${Math.round(v * 100)}% chance on hit to arc lightning to 3 foes`,
@@ -37,9 +40,48 @@ const RAW = [
 ];
 export const ARTIFACTS = RAW.map(([name, rank, stats, fx, v, src], i) => ({ id: 'art' + i, name, rank, stats, fx, v, src, desc: FX[fx](v) }));
 export const ART_MAP = new Map(ARTIFACTS.map((a) => [a.id, a]));
-const SRC_TEXT = { drop: 'Rare drop from any monster', dungeon: 'Dungeon guardian hoards', redgate: 'Red Gate pocket dimensions', vault: 'Noble House vaults', ruin: 'Ancient ruins (follow residents\' Artifact Clues)', elite: 'Mini-bosses', boss: 'World Bosses', abyss: 'The 7-Layer Abyss' };
+// ------------------------------------------------------------------------------------------------
+// Task 6 · every artifact has ONE fixed home. It is awarded the first time that source is completed
+// (and never again once owned, so repeat victories don't farm it). Sources without their own artifact
+// (extra mini-bosses, the other dungeons, extra ruin sites, the Academy sub-vault) give the next missing
+// artifact of their pool once. Red Gate artifacts come in order with each Red Gate cleared.
+// ------------------------------------------------------------------------------------------------
+export const HOME = {
+  art4: 'boss:mb_kingslime', art7: 'boss:mb_goblinlord', art5: 'boss:mb_alphawolf', art8: 'boss:mb_stormgriffin', art0: 'boss:mb_banditking',
+  art3: 'boss:mb_bonecolossus', art1: 'boss:mb_orcchief', art6: 'boss:mb_frostwitch', art2: 'boss:mb_treant',
+  art30: 'boss:mb_archcultist', art31: 'boss:mb_ironjugg', art32: 'boss:mb_impqueen',
+  art9: 'dungeon:d_sylvan', art10: 'dungeon:d_abyss', art11: 'dungeon:d_magma', art12: 'dungeon:d_fr_caves', art13: 'dungeon:d_catacomb', art14: 'dungeon:d_dr_storm',
+  art15: 'redgate:1', art16: 'redgate:2', art17: 'redgate:3', art18: 'redgate:4', art19: 'redgate:5', art20: 'redgate:6',
+  art21: 'vault:silverleaf', art22: 'vault:ironhelm', art23: 'vault:vane', art24: 'vault:lumina', art25: 'vault:draven', art26: 'vault:nocturne',
+  art27: 'ruin:0', art28: 'ruin:1', art29: 'ruin:2', art38: 'ruin:3', art43: 'ruin:5', art47: 'ruin:7',
+  art33: 'boss:wb_dragon', art34: 'boss:wb_azgaroth', art35: 'boss:wb_titan', art36: 'boss:wb_lich', art37: 'boss:wb_behemoth', art44: 'boss:wb_demonlord', art42: 'fate:dragon',
+  art39: 'dungeon:abyss_1', art40: 'dungeon:abyss_2', art41: 'dungeon:abyss_3', art45: 'dungeon:abyss_4', art46: 'dungeon:abyss_5', art48: 'dungeon:abyss_6', art49: 'dungeon:abyss_7',
+};
+export const HOME_OF = Object.fromEntries(Object.entries(HOME).map(([a, s]) => [s, a]));
+// pools for sources that have no artifact of their own
+export const POOL = { mini: ['art4', 'art7', 'art5', 'art8', 'art0', 'art3', 'art1', 'art6', 'art2', 'art30', 'art31', 'art32'], dungeon: ['art13', 'art9', 'art12', 'art11', 'art10', 'art14'], ruin: ['art27', 'art28', 'art29', 'art38', 'art43', 'art47'] };
+export const GROUPS = [['mini', 'Mini-bosses'], ['dungeon', 'Dungeons'], ['redgate', 'Red Gates'], ['vault', 'Noble vaults'], ['ruin', 'Ancient ruins'], ['boss', 'World bosses & Fate'], ['abyss', 'The Abyss']];
+export function groupOf(id) {
+  const h = HOME[id] || ''; if (h.startsWith('boss:mb_')) return 'mini'; if (h.startsWith('dungeon:abyss')) return 'abyss'; if (h.startsWith('dungeon:')) return 'dungeon';
+  if (h.startsWith('boss:') || h.startsWith('fate:')) return 'boss'; return h.split(':')[0];
+}
 // Ancient ruin sites revealed one per Artifact Clue
 export const RUINS = [[-330, -390], [380, 140], [-410, 230], [1700, 120], [2250, -560], [-420, 1820], [180, 2010], [-120, 2250]];
+
+const ORD = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
+export function sourceText(id) {
+  const h = HOME[id] || '', [k, v] = h.split(':');
+  if (k === 'boss') { const M = MINI_BOSSES.find((m) => m.id === v), W = WORLD_BOSSES.find((w) => w.id === v); return M ? `First victory over the mini-boss ${M.name}` : W ? `First victory over the world boss ${W.name.split(',')[0]}` : v; }
+  if (k === 'fate') return 'Slay the Dragon Lord Aethelgard — or, on the Dragon Alliance route, defeat all Four Gods';
+  if (k === 'dungeon' && v.startsWith('abyss')) { const A = ABYSS.find((x) => x.id === v); return `Clear ${A?.name || v} (Lv ${A?.level ?? '?'})`; }
+  if (k === 'dungeon') { const D = DUNGEONS.find((x) => x.id === v); return `Clear the dungeon ${D?.name || v} (Lv ${D?.level ?? '?'})`; }
+  if (k === 'redgate') return `Clear your ${ORD[+v - 1]} Red Gate (they tear open at random across Astraea)`;
+  if (k === 'vault') { const N = NOBLE_HOUSES.find((x) => x.key === v); return `Open the ${N?.name || v} vault — earn the family's trust (standing 40+)`; }
+  if (k === 'ruin') return `Ancient ruin #${+v + 1} — revealed by residents' Artifact Clue #${+v + 1}`;
+  return 'Unknown';
+}
+const POOL_NOTE = { mini: 'Every other mini-boss\'s first victory also grants the next missing mini-boss artifact.', dungeon: 'Every other dungeon\'s first clear also grants the next missing dungeon artifact.', ruin: 'Extra ruin sites and the Academy\'s Forbidden Sub-Vault grant the next missing ruin artifact.' };
+export const POOL_NEXT = (owned, pool) => pool.find((a) => !owned.includes(a)) || null;
 
 export class ArtifactSystem {
   constructor(game, exp) {
@@ -51,7 +93,8 @@ export class ArtifactSystem {
     bus.on('kill', (e) => this.onKill(e));
     bus.on('skill:cast', ({ ult }) => this.onCast(ult));
     const G = game.guild, dc = G.onDungeonCleared.bind(G);
-    G.onDungeonCleared = (id) => { dc(id); this.drop(id === 'redgate' ? 'redgate' : id.startsWith('abyss') ? 'abyss' : 'dungeon'); };
+    G.onDungeonCleared = (id) => { dc(id); this.onSource('dungeon', id); };
+    bus.on('bossRankKill', ({ id }) => this.onSource('boss', id));     // any victory: the boss's own artifact if still missing
     this.vaults();
   }
   has(fx) { return this.d.eq.map((id) => ART_MAP.get(id)).filter((a) => a && a.fx === fx); }
@@ -63,19 +106,25 @@ export class ArtifactSystem {
     this.game.audio?.play('levelup'); this.game.player.recalc(false); this.game.state.save();
     return true;
   }
-  drop(src, minRank = 0) {
-    const pool = ARTIFACTS.filter((a) => a.src === src && !this.d.owned.includes(a.id) && RK[a.rank] >= minRank);
-    const any = pool.length ? pool : ARTIFACTS.filter((a) => !this.d.owned.includes(a.id) && RK[a.rank] >= minRank && RK[a.rank] <= RK.SS);
-    if (!any.length) return null;
-    const a = any[Math.floor(Math.random() * any.length)];
-    this.give(a, { boss: 'WORLD BOSS SPOILS', elite: 'MINI-BOSS SPOILS', redgate: 'RED GATE CLEARED', dungeon: 'GUARDIAN\'S HOARD', abyss: 'FROM THE ABYSS', vault: 'NOBLE VAULT OPENED', ruin: 'ANCIENT RELIQUARY', drop: 'LUCKY FIND' }[src]);
-    return a;
+  // Task 6: deterministic sources (see HOME). kind: 'boss' | 'dungeon' | 'vault' | 'ruin' | 'academy' | 'fate'
+  onSource(kind, id) {
+    const why = { boss: 'FIRST VICTORY SPOILS', dungeon: id === 'redgate' ? 'RED GATE CLEARED' : String(id).startsWith('abyss') ? 'FROM THE ABYSS' : 'GUARDIAN\'S HOARD', vault: 'NOBLE VAULT OPENED', ruin: 'ANCIENT RELIQUARY', academy: 'FORBIDDEN SUB-VAULT', fate: 'A FATE FULFILLED' }[kind];
+    if (kind === 'dungeon' && id === 'redgate') { this.d.redgates = (this.d.redgates || 0) + 1; const a = HOME_OF[`redgate:${Math.min(6, this.d.redgates)}`] || POOL_NEXT(this.d.owned, ['art15', 'art16', 'art17', 'art18', 'art19', 'art20']); return this.give(ART_MAP.get(a), why); }
+    const home = HOME_OF[`${kind}:${id}`];
+    if (home) { if (!this.d.owned.includes(home)) return this.give(ART_MAP.get(home), why); return false; }
+    // sources without their own artifact: the next missing one of their pool, once per source
+    const pool = kind === 'boss' && String(id).startsWith('mb_') ? POOL.mini : kind === 'dungeon' && !String(id).startsWith('abyss') ? POOL.dungeon : kind === 'ruin' || kind === 'academy' ? POOL.ruin : null;
+    if (!pool || this.d.found[`src:${kind}:${id}`]) return false;
+    this.d.found[`src:${kind}:${id}`] = true;
+    const a = POOL_NEXT(this.d.owned, pool);
+    return a ? this.give(ART_MAP.get(a), why) : false;
+  }
+  drop(src) {   // legacy entry point (Academy sub-vault, vaults, ruins) → deterministic sources
+    if (src === 'ruin') return this.onSource('academy', 'subvault');
+    return false;
   }
   onKill(e) {
     const pl = this.game.player;
-    if (e?.worldBoss) this.drop('boss');
-    else if (e?.elite && Math.random() < 0.35) this.drop('elite');
-    else if (e?.team === 'enemy' && Math.random() < 0.004) this.drop('drop');
     if (e?.team === 'enemy') {
       for (const a of this.has('heal')) pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * a.v);
       const s = this.has('soul'); if (s.length && this.soul < 30) { this.soul++; pl.recalc(false); }
@@ -126,7 +175,7 @@ export class ArtifactSystem {
       g.world.interactables.push({ pos, r: 3, label: `🏺 ${rec.noble.name} Vault`, kind: 'vault', cond: () => !this.d.found['vault:' + key], action: () => {
         const rep = this.exp.cityLife?.d.rep[key], fr = R.d.friend[rec.id] || 0, ok = (rep ?? fr) >= 40 || fr >= 60 || g.state.creative;
         if (!ok) { g.ui.dialog.show({ name: `${rec.noble.name} Vault`, sub: 'Sealed vault', icon: '🔒' }, `The vault is sealed with the ${rec.noble.name} crest. Earn the family's trust (standing 40+, or 60 friendship with ${rec.owner}) and they will open it for you.`, []); return; }
-        this.d.found['vault:' + key] = true; this.drop('vault');
+        this.d.found['vault:' + key] = true; this.onSource('vault', key);
       } });
     }
   }
@@ -134,6 +183,8 @@ export class ArtifactSystem {
   targets() { const out = []; for (let i = 0; i < this.ruinsRevealed(); i++) if (!this.d.found['ruin' + i]) out.push({ x: RUINS[i][0], z: RUINS[i][1] }); return out; }
   update(dt) {
     const g = this.game, pl = g.player, W = g.world;
+    this.fateT = (this.fateT || 0) - dt;
+    if (this.fateT <= 0) { this.fateT = 2; if (!this.d.owned.includes(HOME_OF['fate:dragon']) && this.exp.unlocks?.dragonDone?.()) this.onSource('fate', 'dragon'); }
     for (const k in this.cds) this.cds[k] -= dt;
     if (!pl.alive) return;
     if (this.cds.barrier <= 0 && pl.hp < pl.maxHp * 0.3) for (const a of this.has('barrier')) { this.cds.barrier = 60; pl.shield = Math.max(pl.shield || 0, pl.maxHp * a.v); g.fx.ring(pl.pos, 0x9ae8ff, 4, 0.6); break; }
@@ -150,7 +201,7 @@ export class ArtifactSystem {
       this.reliq.set(i, m);
       g.world.interactables.push({ pos, r: 3.5, label: 'Open the Ancient Reliquary', kind: 'ruin', cond: () => !this.d.found['ruin' + i], action: () => {
         if (guard?.alive) { bus.emit('toast', { text: 'The Reliquary Warden still guards it!' }); return; }
-        this.d.found['ruin' + i] = true; m.removeFromParent(); this.drop('ruin');
+        this.d.found['ruin' + i] = true; m.removeFromParent(); this.onSource('ruin', i);
       } });
       bus.emit('toast', { text: '🏛 You found the ancient ruin from the Artifact Clue!' });
     }
@@ -161,11 +212,12 @@ export class ArtifactUI extends Window {
   constructor(game, S) { super(game, '🏺 Artifact Vault', [['equip', '⚜ Equip (3 slots)'], ['codex', '📜 Codex of 50']]); this.S = S; this.sel = null; }
   card(a, owned) {
     return `<div class="card ${owned ? '' : 'dim'}" ${owned ? `data-art="${a.id}"` : ''} style="border-color:${owned ? RANK_COLOR[a.rank] : ''}"><div class="t"><span style="color:${RANK_COLOR[a.rank]};font-weight:900">[${a.rank}]</span> ${owned ? a.name : '???'}</div>
-      <div class="s">${owned ? Object.entries(a.stats).map(([k, v]) => `+${Math.round(v * 100)}% ${k.toUpperCase()}`).join(' · ') : 'Undiscovered'}</div><div class="s">${owned ? '✦ ' + a.desc : 'Source: ' + SRC_TEXT[a.src]}</div></div>`;
+      <div class="s">${owned ? Object.entries(a.stats).map(([k, v]) => `+${Math.round(v * 100)}% ${k.toUpperCase()}`).join(' · ') : 'Undiscovered'}</div><div class="s">${owned ? '✦ ' + a.desc : '📍 ' + sourceText(a.id)}</div></div>`;
   }
   renderBody(B) {
     const S = this.S, d = S.d;
-    this.extra.innerHTML = `<span class="muted">${d.owned.length}/50 found · Clues ${S.exp.residents.d.clues || 0} · Ruins revealed ${S.ruinsRevealed()}</span>`;
+    const own = new Set(d.owned);
+    this.extra.innerHTML = `<span class="muted">${own.size}/50 unique found · Clues ${S.exp.residents.d.clues || 0} · Ruins revealed ${S.ruinsRevealed()} · Red Gates cleared ${d.redgates || 0}</span>`;
     if (this.tab === 'equip') {
       B.innerHTML = `<div class="row" style="gap:8px;margin-bottom:8px">${d.eq.map((id, i) => { const a = ART_MAP.get(id); return `<div class="card" style="flex:1;min-width:140px;border-color:${a ? RANK_COLOR[a.rank] : ''}"><div class="t">Slot ${i + 1}</div><div class="s">${a ? `<b style="color:${RANK_COLOR[a.rank]}">[${a.rank}] ${a.name}</b><br>${a.desc}` : '— empty —'}</div>${a ? `<button class="btn small" data-un="${i}">Unequip</button>` : ''}</div>`; }).join('')}</div>
         <div class="muted" style="font-size:12px;margin-bottom:6px">Tap an owned artifact to equip it in the first free slot (or replace slot 1).</div>
@@ -173,7 +225,11 @@ export class ArtifactUI extends Window {
       this.on('[data-un]', 'click', (n) => { d.eq[+n.dataset.un] = null; this.game.player.recalc(false); this.render(); });
       this.on('[data-art]', 'click', (n) => { const id = n.dataset.art; if (d.eq.includes(id)) return; const i = d.eq.indexOf(null); d.eq[i >= 0 ? i : 0] = id; this.game.player.recalc(false); this.render(); });
     } else {
-      B.innerHTML = `${RANKS.slice().reverse().map((r) => `<div class="h2" style="color:${RANK_COLOR[r]}">${r}-Rank</div><div class="cards">${ARTIFACTS.filter((a) => a.rank === r).map((a) => this.card(a, d.owned.includes(a.id))).join('')}</div>`).join('')}`;
+      // Task 6: grouped by where they come from, with what is still missing
+      B.innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:6px">Each artifact has one fixed source and counts once. Bosses give theirs on the first victory; repeat victories give gold and materials instead.</div>${GROUPS.map(([gk, gname]) => {
+        const list = ARTIFACTS.filter((a) => groupOf(a.id) === gk), got = list.filter((a) => own.has(a.id)).length;
+        return `<div class="h2">${gname} <span class="muted" style="font-size:12px;text-transform:none">${got}/${list.length}${POOL_NOTE[gk] ? ' · ' + POOL_NOTE[gk] : ''}</span></div><div class="cards">${list.map((a) => this.card(a, own.has(a.id))).join('')}</div>`;
+      }).join('')}`;
     }
   }
 }

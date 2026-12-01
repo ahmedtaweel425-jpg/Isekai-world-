@@ -1,4 +1,5 @@
 import { el } from '../core/utils.js';
+import { rankByKey, ELITE_CUTS_BAND } from '../world/BossRanks.js';
 import { REGIONS, CIRCLES, DUNGEONS, LAIRS, VILLAGES } from '../world/Regions.js';
 import { HALF, WORLD_SIZE } from '../world/Terrain.js';
 import { COMPANIONS } from '../character/Companions.js';
@@ -48,7 +49,7 @@ export class WorldMap {
     for (const D of DUNGEONS) { const [x, y] = this.toMap(D.x, D.z); c.font = '18px sans-serif'; c.fillText('⛩', x, y); this.label(c, x, y + 18, `${D.name} (Lv${D.level})${g.state.dungeons.cleared[D.id] ? ' ✔' : ''}`, '11px sans-serif', '#fff'); }
     for (const L of LAIRS) { const [x, y] = this.toMap(L.x, L.z); c.font = '18px sans-serif'; c.fillText('☠', x, y); this.label(c, x, y + 18, ENEMY_TYPES[L.type].name, '11px sans-serif', '#ff9aa8'); }
     c.font = '18px sans-serif';
-    for (const m of g.bosses.minis) { const [x, y] = this.toMap(m.x, m.z); c.font = '16px sans-serif'; c.fillText(g.bosses.d.slain[m.id] ? '✩' : '⭐', x, y); }
+    for (const m of g.bosses.minis) { const [x, y] = this.toMap(m.x, m.z); c.font = '16px sans-serif'; c.fillText(g.bosses.d.slain[m.id] ? '✩' : '⭐', x, y); const R = rankByKey(ELITE_CUTS_BAND(g.bosses.levelFor(m.x, m.z, 3))); c.font = '10px sans-serif'; c.fillStyle = R.color; c.fillText(R.icon, x, y + 12); c.fillStyle = '#fff'; }
     for (const [k, C] of Object.entries(COMPANIONS)) if (!g.party.isRecruited(k)) { const [x, y] = this.toMap(C.x, C.z); c.font = '14px sans-serif'; c.fillText('🙂', x, y); }
     for (const C of CIRCLES) {
       const [x, y] = this.toMap(C.x, C.z);

@@ -512,3 +512,11 @@ body.touch-mode .tome-tracker { font-size: 10.5px; }
 
 /* Game title: Chrono Sovereign — Shattered Fates */
 .title-logo .title-sub { display: block; font-size: .3em; letter-spacing: .42em; margin-top: 10px; opacity: .9; color: #c8b8ff; }
+/* Task 6 · boss rank badge on the boss bar */
+.boss-bar .boss-rank { display: flex; justify-content: center; align-items: center; gap: 8px; margin-bottom: 3px; font-size: 11px; letter-spacing: .12em; }
+.boss-bar .boss-rank b { padding: 1px 8px; border: 1px solid; border-radius: 10px; background: rgba(0,0,0,.55); font-weight: 900; text-shadow: 0 0 8px currentColor; }
+.boss-bar .boss-rank span { color: #e8e0ff; opacity: .85; text-transform: uppercase; }
+.boss-bar[data-rank] .bar { box-shadow: 0 0 10px var(--rank); border-color: var(--rank); }
+.boss-bar[data-rank="eternal"] .bar > i { background: linear-gradient(90deg, #6a5a10, #fff3a0, #ffffff); }
+.boss-bar[data-rank="sovereign"] .bar > i { background: linear-gradient(90deg, #3a0a6a, #c070ff, #ffb0ff); }
+@media (max-width: 700px) { .boss-bar .boss-rank { font-size: 9px; gap: 5px; } }

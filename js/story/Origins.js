@@ -3,7 +3,7 @@ import { bus } from '../core/EventBus.js';
 import { ORIGINS } from '../expansion/Expansion.js';
 import { NPC } from '../world/Allies.js';
 import { MeshKit } from '../character/CharacterBuilder.js';
-import { makeGear } from '../economy/Items.js';
+import { makeGear, WEAPON_TYPES } from '../economy/Items.js';
 import { CLASSES } from '../character/CharacterData.js';
 import { HEROINES } from './HeroineData.js';
 
@@ -95,7 +95,7 @@ export class Origins {
     this.place();
     const ring = (c, r = 6) => { g.fx.ring(pl.pos, c, r, 1.2); g.fx.pillar(pl.pos, c, 2.5, 40, 1.4); g.particles.burst({ pos: pl.pos.clone().setY(pl.pos.y + 1), count: 40, color: c, color2: 0xffffff, speed: 6, up: 6, life: 1.2, size: 0.6, shape: 1 }); };
     const gear = (sub) => { const w = makeGear('weapon', sub, 1, {}); g.inventory.addGear(w, true); if (!g.inventory.d.equip.weapon) g.inventory.equip(w.uid); return w; };
-    const wsub = ['sword', 'greatsword', 'katana', 'daggers', 'staff', 'spear', 'scythe'].includes(cls?.weapon) ? cls.weapon : 'sword';
+    const wsub = WEAPON_TYPES[cls?.weapon] ? cls.weapon : 'sword';   // Task 6: every class (Bow, Hammer, Staff…) starts with its own weapon
     const banner = (t, s, c) => this.exp.banner(t, s, c);
     g.audio?.play('domain', { element: 'holy', dur: 2 });
     switch (o) {
@@ -147,7 +147,7 @@ export class Origins {
         this.scene([
           { who: { name: 'Exile', sub: 'Netheris border · Blood Moon sky', icon: '🩸' }, text: 'Chains clatter off your wrists as you wake on a cold obsidian altar. The sky is the colour of a bruise. Whoever summoned you here did not want you found.' },
           { who, text: 'Ara~ the altar actually spat out something alive. Listen closely, otherworlder {hero}, because I am only saying this once: at night, the fiends of Netheris hunt by the scent of fear. Don\'t smell like fear.' },
-          { who, text: 'Here — a blade. Don\'t ask where I got it. And don\'t ask who I am. If you live long enough, perhaps you\'ll find out.', fx: () => { gear(wsub === 'staff' ? 'sword' : wsub); g.audio?.play('coin'); } },
+          { who, text: 'Here — a blade. Don\'t ask where I got it. And don\'t ask who I am. If you live long enough, perhaps you\'ll find out.', fx: () => { gear(wsub); g.audio?.play('coin'); } },
           { who, text: 'Ah. Torches on the ridge — the border guard. Run west, toward the human lands. …Try not to die. It would bore me.', fx: () => { g.particles.burst({ pos: lil.pos.clone().setY(lil.pos.y + 1), count: 40, color: 0x2a0a2a, color2: 0xc060ff, speed: 6, life: 0.8, size: 0.8 }); lil.removeMe = true; if (F) F.d.flags.hoodedLilith = true; }, last: 'Run ▶' },
         ], () => {
           for (let i = 0; i < 2; i++) { const p = this.beside(30, Math.PI + (i - 0.5) * 0.8), e = g.spawner.spawnEnemy('goblin', p, 1); if (e) { e.name = 'Netheris Border Scout'; e.target = pl; } }
@@ -162,8 +162,8 @@ export class Origins {
           { who: { name: 'Between Worlds', sub: 'The Interdimensional Shrine', icon: '🌌' }, text: 'Stars spin beneath a floor of white marble. A golden circle hums under your feet, and a woman with wings of light lowers a cup of tea — then hurriedly hides it behind her back.' },
           { who, text: 'Welcome, {hero}. I am Celestia, who drew your soul across the void. Of all the souls I could have chosen… I chose you. Personally. Do you understand how rare that is?' },
           { who, text: 'Astraea is a world of branching fates. Demon Kings, dragons, gods — and many hearts that will cling to you. Every choice you make grows a new branch on the Tree of Fates. And when a branch ends… come back to me.' },
-          { who, text: 'Take my <b>blessing</b> — your mana and skills will recover 15% faster — and this <b>Divine Guild Pass</b>. No gate in any kingdom will bar you.', fx: () => {
-            pl.recalc(false);
+          { who, text: 'Take my <b>blessing</b> — your mana and skills will recover 15% faster — and this <b>Divine Guild Pass</b>. No gate in any kingdom will bar you. Oh — and a weapon fit for your calling.', fx: () => {
+            gear(wsub); pl.recalc(false);
             const R = this.exp.rules; if (R) for (const C of R.cities) R.d.access[C.key] = true;
             if (F) { const s = F.d.h.celestia; s.met = true; s.aff = Math.min(100, s.aff + 25); }
             g.fx.pillar(pl.pos, 0xffd36a, 2, 30, 1.2); g.audio?.play('levelup');
