@@ -196,7 +196,8 @@ export class GameState {
       if (prev) localStorage.setItem(BK, prev);
       localStorage.setItem(this.key, out);
     } catch {
-      try { if (prev !== null) localStorage.setItem(this.key, prev); if (prevBackup !== null) localStorage.setItem(BK, prevBackup); else localStorage.removeItem(BK); } catch { /* ignore */ }
+      // the failed setItem left the autosave as it was; only the backup needs putting back
+      try { if (prevBackup !== null) localStorage.setItem(BK, prevBackup); else localStorage.removeItem(BK); } catch { /* ignore */ }
       throw new Error('Not enough browser storage to load this save. Nothing was changed.');
     }
   }
