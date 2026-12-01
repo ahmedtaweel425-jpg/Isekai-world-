@@ -11,6 +11,42 @@ python3 -m http.server 8000      # any static server works
 ```
 ES modules need to be served over HTTP; opening `index.html` directly with `file://` won't work. Three.js r160 is bundled in `vendor/` so the game runs offline; if that copy is missing, it loads from the jsDelivr CDN instead.
 
+## Progression, Weapons, Artifacts & Boss Ranks (Task 6)
+- **Every class evolves on its own.** Each class keeps its own evolution tier and its own trial records:
+  - hits landed with that class's weapon;
+  - bosses defeated while playing it;
+  - dungeons cleared while playing it.
+
+  Switching classes never carries tiers or progress across, and switching back restores them. Artifacts are a shared, unique collection.
+- **Bow & Hammer are real weapons.** There are now 9 weapon types. Bows and Hammers can be forged, bought, looted, refined to +10 and evolved (Moonstring Longbow → Astral Heavenpiercer, Runeforge Maul → Anvil of Genesis). Every class starts with its own weapon in every origin: Archer → Bow, Artificer → Hammer, Mage/Cleric → Staff.
+- **New evolution trials.** Each trial combines the tier's level with:
+  - class weapon hits;
+  - different bosses of a minimum rank, defeated as that class;
+  - a dungeon of a minimum level cleared as that class;
+  - unique artifacts, some of a minimum artifact rank.
+
+  Tier 6 keeps the Dragon Lord, or the Four Gods on the Dragon Alliance route. See ⚔ Classes in the Quest Tome (J) for a live checklist.
+- **Boss ranks: ◆ Ferocious, ◆◆ Predator, ◆◆◆ Tyrant, ✦ Cataclysm, ✦✦ Sovereign, ✦✦✦ Eternal.** Every boss has one.
+  - **Strength:** durability and damage are measured against a hero of the boss's own level.
+  - **Attacks:** each rank adds its own telegraphed attacks:
+    - Savage Slam;
+    - Pounce;
+    - Crush;
+    - Cataclysm Field;
+    - Royal Decree;
+    - Eternal Judgment — a lethal arena blast, safe at the boss's feet.
+  - **Other mechanics:** enrage, phase breaks, barriers, and resistance to %-HP damage-over-time.
+  - **Visibility:** the rank shows on the boss bar (with name, faction and HP), as a warning before the fight, at dungeon entrances, in the Abyss menu and on the world map.
+- **Artifacts have fixed sources.** Each artifact comes from one place:
+  - mini-boss and world-boss first victories;
+  - dungeons and Abyss layers;
+  - Red Gates, in order;
+  - Noble vaults;
+  - ancient ruins;
+  - the Dragon Lord / Four Gods.
+
+  Repeat boss victories give gold and rank materials instead. The 🏺 Codex shows where every missing artifact is.
+
 ## Evolution Fixes (Task 4)
 - **HP no longer drains** when your stats are recalculated (after evolving, changing gear or artifacts, racial frenzy…). Your HP percentage now stays the same when Max HP changes. Levelling up still fully heals you, as before.
 - **Dragon Alliance route can reach Tier 6.** If you allied with the Dragon Lord, defeating all Four Gods (the battle that follows the alliance) counts instead of slaying him.

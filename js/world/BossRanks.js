@@ -58,6 +58,10 @@ export class BossRanks {
     exp.d.br = exp.d.br || { first: {}, kills: {} };   // first victories & kill counts per boss id
     this.d = exp.d.br; this.t = 0; this.live = new Set();
     bus.on('kill', (e) => this.onKill(e));
+    // rank a boss right after it spawns (a microtask, so the caller's own tweaks — fate tags, legion and
+    // bounty multipliers, names — are already applied); the periodic scan below is only a fallback
+    const sp = game.spawner, spawn = sp.spawnEnemy.bind(sp);
+    sp.spawnEnemy = (...a) => { const e = spawn(...a); if (e) queueMicrotask(() => { if (!e.rank && this.isRankable(e)) this.apply(e); }); return e; };
     this.patchHud();
   }
   // ---- identity ------------------------------------------------------------------------------
@@ -206,6 +210,7 @@ export class BossRanks {
 
   // ---- rewards: first victory vs repeat ----------------------------------------------------------
   onKill(e) {
+    if (!e.rank && e.team === 'enemy' && !e.tourney && (e.worldBoss || e.elite)) this.apply(e);   // killed before it was ever ranked
     if (!e.rank || e.lastHitBy?.team !== 'player') return;
     const g = this.game, id = this.bossId(e), R = rankByKey(e.rank), i = RANK_IDX[e.rank], first = !this.d.first[id];
     this.d.kills[id] = (this.d.kills[id] || 0) + 1;
