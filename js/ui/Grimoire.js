@@ -174,7 +174,7 @@ export class Grimoire {
         <div class="det-desc">${s.desc}</div>
         ${stages}
         <div class="row">
-          ${s.unique ? `<button class="btn gold small" data-ult ${unlocked ? '' : 'disabled'}>★ Set as Ultimate (R)</button>` : ''}
+          ${s.unique ? `<button class="btn gold small" data-ult ${unlocked ? '' : 'disabled'}>★ Set as Ultimate (X)</button>` : ''}
           <button class="btn pink small" data-test ${unlocked ? '' : 'disabled'}>▶ Test Cast</button>
         </div>
         <div class="row"><span class="muted">Bind:</span>${Array.from({ length: slotCount(this.game.state) }, (_, i) => i).map((i) => `<button class="btn small" data-bind="${i}" ${unlocked ? '' : 'disabled'}>${i + 1}</button>`).join('')}</div>

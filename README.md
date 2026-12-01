@@ -11,6 +11,12 @@ python3 -m http.server 8000      # any static server works
 ```
 ES modules need to be served over HTTP; opening `index.html` directly with `file://` won't work. Three.js r160 is bundled in `vendor/` so the game runs offline; if that copy is missing, it loads from the jsDelivr CDN instead.
 
+## Polish Patch 7.5 — Origins, Story Chapters, Sheathing & English
+- **5 Isekai Origins with their own opening scene:** 👑 a summoning circle in Aurelia's throne room (King Aldric and Crown Princess Seraphina, starter gear, 300 gold, a Royal Ward pass); 🏰 waking in your noble estate (your steward, 2,500 gold, the Noble Crest); 🌲 falling out of a rift at a forest shrine (a survival kit); 😈 waking on a dark altar on the Netheris border (a hooded Lilith's warning and a blade, then border scouts); and the new ✨ **Celestia's Divine Summoning** (her shrine, +15% mana and skill regen, +25 Celestia affection, a Divine Guild Pass that opens every gate, then a teleport to Aurelia's gates).
+- **28-chapter Main Story** in the Quest Tome: Chapters 1–16 are the Core Saga. Chapters 17–28 branch into one of six routes (Demon Throne, Dragon Sovereign & Four Gods, Shadow Eminence, Academy Headmaster, Unbound Wanderer, Yandere Tragedy) decided by your choices. Routes you haven't lived yet show as sealed "Chapter ??" entries that only Chrono Regression opens. All endings stay reachable; the old main-story milestones are under 🏁 Saga Milestones.
+- **Draw / sheathe:** the ⚔ HUD button or **R**. Sheathed weapons rest on your back or hip and you walk relaxed; attacking or casting draws instantly. **The ultimate moved from R to X.**
+- **100% English:** every Arabic label in the Tome, Tree of Fates, Episode Log and Chrono Regression is now English.
+
 ## Expansion Update 7 — Progressive Locks, the Grand Quest Tome & the Grimoire
 - **Earn every power:** a new Story world starts with only your first class skill. Each of the 1,590 skills has one requirement: either a level milestone between Lv 2 and Lv 1000 (more than 1,000 skills), or a trial (≈550 skills). Trials ask you to land combo hits with a weapon type, hunt a monster type, clear a specific dungeon, defeat a specific boss, own a number of artifacts, or reach a bond chapter with a heroine. Skills unlock the moment you qualify, with a banner, and are saved.
 - **Class evolution trials:** tier 2 needs Lv 30, 400 combo hits with your class weapon and 2 cleared dungeons. Tier 3 needs Lv 70, a World Boss defeated and 5 artifacts.

@@ -219,7 +219,7 @@ export class Fates {
     if (this.personaReady(k)) opts.push({ label: s.persona ? '🌙 Private moment (Secret Persona)' : '🌙 A private moment… (max trust)', cls: 'gold', fn: () => this.personaScene(k) });
     if (!this.d.pledged.includes(k) && (s.aff >= 80 && s.stage >= 3 || cG) && (!H.goddess || (s.persona && this.meta.loop >= 1) || cG)) opts.push({ label: H.goddess ? '💍 Goddess Romance — pledge your heart' : '💍 Pledge your heart', cls: 'gold', fn: () => this.pledge(k) });
     if (H.goddess) {
-      opts.push({ label: this.meta.endings.length || cG ? '⏳ Chrono Regression (العودة بالزمن)' : '⏳ Chrono Regression — reach an ending first', disabled: !(this.meta.endings.length || cG), fn: () => this.regressMenu() });
+      opts.push({ label: this.meta.endings.length || cG ? '⏳ Chrono Regression — return to an earlier moment' : '⏳ Chrono Regression — reach an ending first', disabled: !(this.meta.endings.length || cG), fn: () => this.regressMenu() });
       if (!this.d.route.goddess && (this.d.route.demon === 'usurp' || this.d.route.dragon === 'usurp' || cG)) opts.push({ label: '👑 Divine Usurpation — seize heaven', cls: 'danger', fn: () => { g.ui.closeAll(); this.goddessFight('usurp'); } });
       if (!this.d.route.goddess && s.persona) opts.push({ label: '💔 Reject the goddess\'s loneliness', cls: 'danger', fn: () => { g.ui.closeAll(); this.goddessFight('betrayal'); } });
     }
@@ -603,7 +603,7 @@ export class Fates {
   }
   regressMenu() {
     const g = this.game, A = Object.values(this.meta.anchors).sort((a, b) => a.at - b.at);
-    g.ui.dialog.show({ name: 'Celestia', sub: 'Chrono Regression · العودة بالزمن', icon: '⏳' }, this.fmt(`Choose a moment on your timeline, {hero}. Your strength, items and every discovery on the Tree of Fates will cross over with you. Their hearts, however, will forget.`),
+    g.ui.dialog.show({ name: 'Celestia', sub: 'Chrono Regression · Return to the Past', icon: '⏳' }, this.fmt(`Choose a moment on your timeline, {hero}. Your strength, items and every discovery on the Tree of Fates will cross over with you. Their hearts, however, will forget.`),
       A.map((a) => ({ label: `⏳ ${a.label}`, fn: () => this.regress(a.id) })));
   }
   regress(id) {
@@ -635,7 +635,7 @@ const _red = new THREE.Color(0.85, 0.25, 0.2);
 // ================================================================================================
 export class FateUI extends Window {
   constructor(game, F) {
-    super(game, '💞 Heroines & Fates', [['heroines', '💞 Heroines'], ['bonds', '🔗 Bonds'], ['tree', '🌳 Tree of Fates · شجرة المصائر'], ['log', '📺 Episodes · سجل الحلقات'], ['end', '🎬 Epilogue & ⏳']]);
+    super(game, '💞 Heroines & Fates', [['heroines', '💞 Heroines'], ['bonds', '🔗 Bonds'], ['tree', '🌳 Tree of Fates'], ['log', '📺 Anime Episode Log'], ['end', '🎬 Epilogue & ⏳']]);
     this.F = F;
   }
   bar(v, min, max, col, label) { const p = (v - min) / (max - min) * 100; return `<div class="bar fate-bar"><i style="width:${clamp(p, 0, 100)}%;background:${col}"></i><span>${label}</span></div>`; }
@@ -735,7 +735,7 @@ export class FateUI extends Window {
       ${show ? `<div class="card" style="border-color:#ffd36a"><div class="t" style="color:#ffd36a">✦ ${show.name}, ${show.title} ✦</div><div class="s">💍 ${show.romance}${show.ruined ? ' · ☄ The world was destroyed.' : ''}</div>
         <div class="s"><b>The Five Kingdoms</b><br>${show.kingdoms.map(([k, t]) => `• <b>${k}</b> ${t}`).join('<br>')}</div>
         <div class="s"><b>The Heroines</b><br>${show.heroines.map(([k, t]) => `${HEROINES[k].icon} <b style="color:${HEROINES[k].color}">${HEROINES[k].name}</b> ${t}`).join('<br>')}</div></div>` : ''}
-      <div class="h2" style="margin-top:10px">⏳ Chrono Regression · العودة بالزمن</div>
+      <div class="h2" style="margin-top:10px">⏳ Chrono Regression · Return to the Past</div>
       <div class="muted" style="font-size:12px">Celestia can return you to a timeline anchor after an ending. Level, items and every Tree of Fates discovery are kept; heroines' hearts reset.</div>
       <div class="row" style="margin-top:6px">${A.map((a) => `<button class="btn small" data-reg="${a.id}" ${M.endings.length || g.state.creative ? '' : 'disabled'}>⏳ ${a.label}</button>`).join('') || '<span class="muted">No anchors yet.</span>'}</div>
       <div class="h2" style="margin-top:10px">🏆 Endings Reached</div>

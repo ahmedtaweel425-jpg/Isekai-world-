@@ -26,6 +26,9 @@ import { AnimeCombat } from '../combat/AnimeCombat.js';
 import { AdaptiveAudio } from '../audio/AdaptiveAudio.js';
 import { Unlocks } from '../progression/Unlocks.js';
 import { QuestTome } from '../progression/QuestTome.js';
+import { Origins } from '../story/Origins.js';
+import { Sheathe } from '../combat/Sheathe.js';
+import { StoryChapters } from '../progression/StoryChapters.js';
 
 // ================================================================================================
 // Expansion Update 1 hub. Everything here hooks into the existing engine from the outside
@@ -92,6 +95,9 @@ export class Expansion {
     this.sound = new AdaptiveAudio(game, this);        // Expansion 6: procedural SFX + crossfading adaptive BGM
     this.unlocks = new Unlocks(game, this);            // Expansion 7: progressive skill / evolution / feature locks
     this.tome = new QuestTome(game, this, this.unlocks); // Expansion 7: 2,000+ quest Grand Quest Tome, tracker, encyclopedia
+    this.origins = new Origins(game, this);            // Patch 7.5: 5 Isekai origins with opening scenes
+    this.sheathe = new Sheathe(game, this);            // Patch 7.5: draw / sheathe weapon (R)
+    this.chapters = new StoryChapters(game, this);     // Patch 7.5: 28-chapter branching main story
     { const R = this.residents, t = R.targets.bind(R); R.targets = () => { const a = t(), b = this.factions.target(); if (b) a.push(b); a.push(...this.artifacts.targets()); return a; }; }
     this.game.player.recalc(false);
     window.addEventListener('keydown', (e) => {
@@ -237,7 +243,7 @@ export class Expansion {
     this.residents.update(dt);
     this.cityLife.update(dt);
     this.legion.update(dt); this.royal.update(dt); this.factions.update(dt); this.classes.update();
-    this.artifacts.update(dt); this.combat.update(dt); this.squad.update(); this.fates.update(dt); this.levels.update(dt); this.academy.update(dt); this.rules.update(dt); this.combat5.update(dt); this.sound.update(dt); this.unlocks.update(dt); this.tome.update(dt);
+    this.artifacts.update(dt); this.combat.update(dt); this.squad.update(); this.fates.update(dt); this.levels.update(dt); this.academy.update(dt); this.rules.update(dt); this.combat5.update(dt); this.sound.update(dt); this.unlocks.update(dt); this.tome.update(dt); this.origins.update(); this.sheathe.update(); this.chapters.update(dt);
     this.cities.update(dt, g.elapsed);
     if (this.buff > 0) this.buff -= dt;
     // chrono snapshots: only in calm moments, never while a boss is near

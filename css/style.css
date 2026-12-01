@@ -485,3 +485,6 @@ body:not(.touch-mode).in-legion .boss-bar { top: 136px; }
 body.touch-mode .trk-col { width: min(220px, 32vw); top: 150px; }
 body.touch-mode .tome-tracker { font-size: 10.5px; }
 @media (max-width: 760px) { .trk-col { top: 150px; } }
+
+/* Patch 7.5 — draw / sheathe */
+.hud-buttons .sheathe-btn.on { background: rgba(255, 140, 80, .28); border-color: #ff9a60; }

@@ -55,7 +55,7 @@ for (const c of Object.keys(EVOLUTION)) {
 }
 export const FEATURES = [
   { id: 'f_slots', name: 'Skill Slots 2–4', req: { t: 'lv', v: SLOT_LEVELS[3] }, desc: `Extra active skill slots open at Lv ${SLOT_LEVELS.slice(1).join(' / ')}.` },
-  { id: 'f_ult', name: 'Class Ultimate', req: { t: 'lv', v: ULT_LEVEL }, desc: 'Your class ultimate awakens (R).' },
+  { id: 'f_ult', name: 'Class Ultimate', req: { t: 'lv', v: ULT_LEVEL }, desc: 'Your class ultimate awakens (X).' },
   { id: 'f_squad', name: 'Squad Combo Ultimate', req: { t: 'all', of: [{ t: 'lv', v: 10 }, { t: 'squad', n: 1 }] }, desc: 'Your party joins your ultimate in a Combo Ultimate.' },
   { id: 'f_banquet', name: 'Heroine Banquets', req: { t: 'all', of: [{ t: 'lv', v: 12 }, { t: 'heroines', n: 2 }] }, desc: 'Host banquets to grow familiarity between heroines.' },
   { id: 'f_kingdom', name: 'Found a Kingdom', req: { t: 'all', of: [{ t: 'lv', v: KINGDOM_REQ.level }, { t: 'grank', n: KINGDOM_REQ.rank }] }, desc: 'Raise the Sovereign Banner on the Frontier.' },

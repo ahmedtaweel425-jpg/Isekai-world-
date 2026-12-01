@@ -19,7 +19,7 @@ import { SKILL_REQ, EVO_REQ, FEATURES, ARCH_NAME, monName } from './Unlocks.js';
 // tiers and all 1,500+ skills — read straight from the live registries. Quests that lead to a locked
 // skill, evolution or feature say exactly what they unlock and how. Lists render only when opened.
 // ================================================================================================
-const TABS = [['main', '📜 Main Story · القصة الرئيسية'], ['guide', '🧭 Handbook · إرشادات اللاعب'], ['bonds', '💞 Bonds · العلاقات والبطلات'], ['kingdom', '🏰 Kingdom & Guild · بناء المملكة والنقابة'], ['power', '⚡ Power & Lv 1000 · تطوير المستوى والقوة'], ['side', '🗺 Side Quests · المهام الجانبية'], ['classes', '⚔ Classes & Evolutions'], ['skills', '📚 1,500+ Skill Grimoire']];
+const TABS = [['main', '📜 Main Story'], ['guide', '🧭 Player Handbook'], ['bonds', '💞 Heroine Bonds'], ['kingdom', '🏰 Kingdom & Guild'], ['power', '⚡ Power & Lv 1000'], ['side', '🗺 Side Quests & Bounties'], ['classes', '⚔ Classes & Evolutions'], ['skills', '📚 1,500+ Skill Grimoire']];
 const RANKS = ['F', 'E', 'D', 'C', 'B', 'A', 'S'];
 const TIERS = [5, 10, 20, 40, 75, 120, 200, 300, 500, 1000, 2000, 5000];
 const ROLE = { swordsman: 'Melee all-rounder', paladin: 'Tank / protector', mage: 'Ranged burst caster', assassin: 'Crit & mobility striker', archer: 'Ranged marksman', cleric: 'Healer / support', necromancer: 'Summoner / drain', artificer: 'Gadgets & zones', ronin: 'Duelist', dragoon: 'Aerial lancer' };
@@ -248,6 +248,7 @@ export class QuestTome {
   renderTracker() {
     if (!this.trk || !this.d.tracker) return;
     let list = this.d.pins.map((id) => this.byId.get(id)).filter(Boolean);
+    if (!list.length && this.nextQuest) { const nx = this.nextQuest(); if (nx) list = [nx]; }
     if (!list.length) { const next = this.quests.find((q) => q.tab === 'main' && !this.d.done[q.id] && !(() => { try { return this.isDone(q); } catch { return false; } })()); if (next) list = [next]; }
     const html = list.map((q) => {
       let [a, m] = [0, 1]; try { [a, m] = q.prog(); } catch { /* ignore */ }
