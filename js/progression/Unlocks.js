@@ -7,6 +7,7 @@ import { DUNGEONS } from '../world/Regions.js';
 import { MINI_BOSSES, WORLD_BOSSES } from '../world/Bosses.js';
 import { HEROINES, HEROINE_KEYS } from '../story/HeroineData.js';
 import { archetypeOf } from '../combat/AnimeCombat.js';
+import { evoReqs, TIER_NAMES, SIG } from './EvolutionData.js';
 
 // ================================================================================================
 // Expansion Update 7 · Progressive locks. Every one of the 1,500+ skills, every class evolution
@@ -49,9 +50,7 @@ export const SKILL_REQ = new Map();
 export const EVO_REQ = {};
 for (const c of Object.keys(EVOLUTION)) {
   const arch = archetypeOf(CLASSES[c]?.weapon);
-  EVO_REQ[c] = [null,
-    { t: 'all', of: [{ t: 'lv', v: 30 }, { t: 'combo', arch, n: 400 }, { t: 'dcount', n: 2 }] },
-    { t: 'all', of: [{ t: 'lv', v: 70 }, { t: 'wboss', n: 1 }, { t: 'art', n: 5 }] }];
+  EVO_REQ[c] = evoReqs(arch);   // Expansion 8: 6 tiers (Lv 1 / 50 / 150 / 350 / 650 / 1000)
 }
 export const FEATURES = [
   { id: 'f_slots', name: 'Skill Slots 2–4', req: { t: 'lv', v: SLOT_LEVELS[3] }, desc: `Extra active skill slots open at Lv ${SLOT_LEVELS.slice(1).join(' / ')}.` },
@@ -184,6 +183,7 @@ export class Unlocks {
     const E = EVOLUTION[pl.profile.classId];
     if (E?.skills.includes(id)) return { ...EVO_REQ[pl.profile.classId][1], evo: 1 };
     if (E?.ult === id) return { ...EVO_REQ[pl.profile.classId][2], evo: 2 };
+    const sig = SIG[pl.profile.classId]?.indexOf(id) ?? -1; if (sig >= 0) return { ...EVO_REQ[pl.profile.classId][4 + sig], evo: 4 + sig };
     return SKILL_REQ.get(id);
   }
   skillUnlocked(id) { return !this.locked || this.game.player.progress.unlocked.includes(id); }
@@ -204,7 +204,7 @@ export class Unlocks {
     const stage = C.stage.bind(C);
     C.stage = () => {
       const s = stage(); if (!this.locked) return s;
-      const ev = this.d.evo[C.cls] || 0; return Math.min(s, ev);
+      const ev = this.d.evo[C.cls] || 0; return Math.min(s, ev, 2);   // ClassSystem's own awakening stages stay 0–2
     };
     const fuse = C.fuse.bind(C);
     C.fuse = (sec) => { if (this.locked && !this.d.feat.f_fusion) { bus.emit('toast', { text: `🔒 Dual-Class Fusion: ${this.text(FEATURE_MAP.get('f_fusion').req)}` }); return; } return fuse(sec); };
@@ -245,12 +245,14 @@ export class Unlocks {
     }
     // evolutions of the current class
     const C = this.exp.classes, cls = C?.cls;
-    if (cls && EVO_REQ[cls]) for (const tier of [1, 2]) {
+    if (cls && EVO_REQ[cls]) for (const tier of [1, 2, 3, 4, 5]) {
       if ((this.d.evo[cls] || 0) >= tier || (this.d.evo[cls] || 0) < tier - 1) continue;
       if (this.met(EVO_REQ[cls][tier])) {
         this.d.evo[cls] = tier; C.syncSkills(); pl.rebuild?.(); pl.recalc(false);
-        if (!silent) this.exp.banner(`⚔ CLASS EVOLUTION · ${EVOLUTION[cls].names[tier].toUpperCase()}`, `TIER ${tier + 1} OF 3 UNLOCKED`, '#ffd36a');
-        this.exp.fates?.ep(`Evolution: ${EVOLUTION[cls].names[tier]}`, 'Adventure Arc');
+        const nm = TIER_NAMES[cls]?.[tier] || EVOLUTION[cls].names[tier];
+        if (!silent) this.exp.banner(`⚔ CLASS EVOLUTION · ${nm.toUpperCase()}`, `TIER ${tier + 1} OF 6 UNLOCKED`, tier === 5 ? '#ffffff' : '#ffd36a');
+        this.exp.fates?.ep(`Evolution: ${nm}`, 'Adventure Arc');
+        this.onEvolve?.(cls, tier);
       }
     }
     for (const f of FEATURES) if (!this.d.feat[f.id] && this.met(f.req)) { this.d.feat[f.id] = true; if (!silent) bus.emit('toast', { text: `🔓 Feature unlocked: ${f.name} — ${f.desc}`, cls: 'levelup' }); }

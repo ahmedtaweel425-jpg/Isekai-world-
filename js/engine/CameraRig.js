@@ -28,10 +28,10 @@ export class CameraRig {
     if (this.mode === 'showcase') {
       this.showcaseAngle += look.dx * 0.006;
       const c = this._tmp.copy(target.position);
-      const r = 4.4;
+      const r = 4.4 * (this.showcaseZoom || 1);
       const a = this.showcaseAngle + target.rotation.y;
       cam.position.set(c.x + Math.sin(a) * r, c.y + 1.55, c.z + Math.cos(a) * r);
-      this._look.set(c.x, c.y + 1.15, c.z);
+      this._look.set(c.x, c.y + 1.15 * (this.showcaseZoom < 0.8 ? 1.25 : 1), c.z);
       cam.lookAt(this._look);
       if (this.showcaseOffset) { cam.translateX(this.showcaseOffset); }
       return;

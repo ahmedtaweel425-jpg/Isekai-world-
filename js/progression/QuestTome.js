@@ -12,6 +12,7 @@ import { HABITATS } from '../world/WorldRules.js';
 import { CLASS_SKILL_LEVELS, ULT_LEVEL } from '../core/Progression.js';
 import { reqFor } from '../core/LevelCap.js';
 import { SKILL_REQ, EVO_REQ, FEATURES, ARCH_NAME, monName } from './Unlocks.js';
+import { TIER_LV, TIER_LABEL, TIER_MUL, TIER_NAMES, SIG, PASSIVE_TEXT } from './EvolutionData.js';
 
 // ================================================================================================
 // Expansion Update 7 · The Grand Quest Tome (📖 / J): 2,000+ individually tracked quests in 6 tabs,
@@ -152,8 +153,8 @@ export class QuestTome {
     P('Class Ultimate', `Your class ultimate awakens at Lv ${ULT_LEVEL}.`, lvQ(ULT_LEVEL), { lv: ULT_LEVEL });
     for (const c of Object.keys(EVOLUTION)) for (const tier of [1, 2]) {
       const r = EVO_REQ[c][tier];
-      P(`Evolution Trial: ${EVOLUTION[c].names[tier]}`, `${CLASSES[c]?.name || c} tier ${tier + 1}/3. Trial: ${this.U.text(r)}. Unlocks ${EVOLUTION[c].names[tier]}${tier === 1 ? ` and skills ${EVOLUTION[c].skills.map((id) => SKILL_MAP.get(id)?.name).join(', ')}` : ` and ultimate ${SKILL_MAP.get(EVOLUTION[c].ult)?.name}`}.`,
-        () => (this.U.d.evo[c] || 0) >= tier ? [1, 1] : (this.game.player.profile.classId === c ? this.U.prog(r) : [0, 1]), { lv: tier === 1 ? 30 : 70, unlock: { kind: 'evo', cls: c, tier } });
+      P(`Evolution Trial: ${EVOLUTION[c].names[tier]}`, `${CLASSES[c]?.name || c} tier ${tier + 1}/6 (${TIER_LABEL[tier]}, ×${TIER_MUL[tier]} stats). Trial: ${this.U.text(r)}. ${PASSIVE_TEXT[tier]} Unlocks ${EVOLUTION[c].names[tier]}${tier === 1 ? ` and skills ${EVOLUTION[c].skills.map((id) => SKILL_MAP.get(id)?.name).join(', ')}` : ` and ultimate ${SKILL_MAP.get(EVOLUTION[c].ult)?.name}`}.`,
+        () => (this.U.d.evo[c] || 0) >= tier ? [1, 1] : (this.game.player.profile.classId === c ? this.U.prog(r) : [0, 1]), { lv: TIER_LV[tier], unlock: { kind: 'evo', cls: c, tier } });
     }
     for (const f of FEATURES) P(`Feature: ${f.name}`, `${f.desc} Requirement: ${this.U.text(f.req)}.`, () => (this.U.d.feat[f.id] || !this.U.locked ? [1, 1] : this.U.prog(f.req)), { lv: f.req.v || f.req.of?.[0]?.v || 10, unlock: { kind: 'feature', id: f.id } });
     CORES.slice(1).forEach((C, i) => P(`Mana Core: ${C.name}`, `Lv ${C.lv} and ${C.res.toLocaleString()} mana resonance, then break through (K).`, () => [X.classes?.d.core || 0, i + 1], { lv: C.lv }));
@@ -185,6 +186,13 @@ export class QuestTome {
     for (const [hab] of habs) for (const n of [25, 100, 500, 2500]) S(`Regional Warden: ${hab} ×${n}`, `Defeat ${n} monsters of any kind in the ${hab}.`, () => [c('h:' + hab), n], n / 5);
     for (let pc = 30; pc <= 100; pc += 5) S(`Cartographer: ${pc}% of Astraea`, 'Reveal the fog of war across every continent and sea.', () => [Math.round((R()?.fog.count || 0) / 196), pc], pc * 5);
     for (const n of [1e3, 5e3, 2e4, 1e5, 5e5, 1e6, 5e6]) S(`Fortune: ${n.toLocaleString()} Gold Earned`, 'Earn gold from loot, quests and bounties.', () => [c('gold'), n], n / 5000);
+    // Expansion 8: evolution tiers 4–6 (appended last so earlier quest IDs never shift)
+    for (const cc of Object.keys(EVOLUTION)) for (const tier of [3, 4, 5]) {
+      const r = EVO_REQ[cc][tier], nm = TIER_NAMES[cc]?.[tier] || TIER_LABEL[tier], sig = tier >= 4 ? SKILL_MAP.get(SIG[cc]?.[tier - 4]) : null;
+      const q = P(`Evolution Trial: ${nm}`, `${CLASSES[cc]?.name || cc} tier ${tier + 1}/6 (${TIER_LABEL[tier]}, ×${TIER_MUL[tier]} stats). Trial: ${this.U.text(r)}. ${PASSIVE_TEXT[tier]}${sig ? ` Signature ultimate: ${sig.name}.` : ''}`,
+        () => (this.U.d.evo[cc] || 0) >= tier ? [1, 1] : (this.game.player.profile.classId === cc ? this.U.prog(r) : [0, 1]), { lv: TIER_LV[tier], unlock: { kind: 'evo', cls: cc, tier } });
+      if (sig) this.skillQuest.set(sig.id, q.id);
+    }
   }
   isDone(q) { const [a, m] = q.prog(); return a >= m; }
   done(q) { return !!this.d.done[q.id]; }
@@ -220,7 +228,7 @@ export class QuestTome {
     const u = q.unlock; if (!u) return '';
     if (u.kind === 'skill') { const s = SKILL_MAP.get(u.id); return `🔓 Unlocks skill <b>${esc(s.name)}</b> (${s.rarity}, ${ELEMENTS[s.element].name} ${FORMS[s.form]?.name || s.form}) · Prerequisite: ${esc(this.U.text(u.req))}`; }
     if (u.kind === 'skills') return `🔓 Unlocks ${u.ids.length} skill(s) at this level`;
-    if (u.kind === 'evo') return `🔓 Unlocks class evolution <b>${EVOLUTION[u.cls].names[u.tier]}</b> (tier ${u.tier + 1}/3)`;
+    if (u.kind === 'evo') return `🔓 Unlocks class evolution <b>${TIER_NAMES[u.cls]?.[u.tier] || EVOLUTION[u.cls].names[u.tier]}</b> (tier ${u.tier + 1}/6 · ${TIER_LABEL[u.tier]} · ×${TIER_MUL[u.tier]} stats)`;
     if (u.kind === 'feature') { const f = FEATURES.find((x) => x.id === u.id); return `🔓 Unlocks feature <b>${f.name}</b>`; }
     if (u.kind === 'class') { const id = this.game.player.cls?.skills[u.i]; return id ? `🔓 Unlocks your class skill <b>${esc(SKILL_MAP.get(id)?.name)}</b>` : ''; }
     return '';
@@ -309,7 +317,9 @@ class TomeUI extends Window {
     const T = this.T, U = T.U, pl = this.game.player, mine = pl.profile.classId;
     B.innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:6px">Read live from the class registry. Evolution tiers need both a level and a trial; your current class's progress is shown.</div><div class="cards">${Object.keys(CLASSES).map((k) => {
       const C = CLASSES[k], E = EVOLUTION[k], S = C.stats || {}, ev = U.d.evo[k] || 0;
-      const tiers = E ? E.names.map((n, i) => `<div>${i === 0 ? '🟢' : (k === mine && (ev >= i || !U.locked)) ? '✅' : '🔒'} <b>Tier ${i + 1}: ${n}</b>${i ? ` — ${esc(U.text(EVO_REQ[k][i]))}${i === 1 ? ` · adds ${E.skills.map((id) => SKILL_MAP.get(id)?.name).join(', ')}` : ` · ultimate ${SKILL_MAP.get(E.ult)?.name || '—'}`}` : ' — available from the start'}</div>`).join('') : '';
+      const curT = this.T.exp.evo6?.tier(k) ?? ev;
+      const extra = (i) => (i === 1 ? ` · adds ${E.skills.map((id) => SKILL_MAP.get(id)?.name).join(', ')}` : i === 2 ? ` · ultimate ${SKILL_MAP.get(E.ult)?.name || '—'}` : i >= 4 ? ` · signature ${SKILL_MAP.get(SIG[k]?.[i - 4])?.name || '—'}` : '');
+      const tiers = E ? (TIER_NAMES[k] || E.names).map((n, i) => `<div class="evo-tier">${i === 0 ? '🟢' : (k === mine && (curT >= i || (!U.locked && i <= curT))) ? '✅' : '🔒'} <b>Tier ${i + 1} · ${TIER_LABEL[i]}: ${n}</b> <span class="muted">(Lv ${TIER_LV[i]} · ×${TIER_MUL[i]} stats)</span><br><span class="muted">${i ? `Trial: ${esc(U.text(EVO_REQ[k][i]))}${extra(i)}` : 'Available from the start'} — ${PASSIVE_TEXT[i]}</span></div>`).join('') : '';
       return `<div class="card" style="${k === mine ? 'border-color:#ffd36a' : ''}"><div class="t">${esc(C.name)}${k === mine ? ' ✦ (you)' : ''}</div>
         <div class="s"><b>Role:</b> ${ROLE[k] || '—'} · <b>Weapon:</b> ${C.weapon} · <b>Element:</b> ${ELEMENTS[C.element]?.name || C.element}<br><b>Stats:</b> HP ${S.hp} · MP ${S.mp} · ATK ${S.atk} · SPD ×${S.spd}<br>${esc(C.desc || '')}</div>
         <div class="s"><b>Signature skills:</b> ${(C.skills || []).map((id, i) => `${SKILL_MAP.get(id)?.name || id} (Lv ${CLASS_SKILL_LEVELS[i]})`).join(' · ')} · <b>Ultimate:</b> ${SKILL_MAP.get(C.ultimate)?.name || '—'} (Lv ${ULT_LEVEL})</div>

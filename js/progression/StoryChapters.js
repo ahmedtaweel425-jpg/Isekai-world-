@@ -86,9 +86,62 @@ export class StoryChapters {
     Object.defineProperty(this.core[6], 'title', { get: () => (A().choice === 'rejected' ? 'The Road of Freedom' : A().choice === 'enrolled' ? 'Enrollment Day' : 'The Herald\'s Invitation') });
     Object.defineProperty(this.core[11], 'title', { get: () => (A().choice === 'enrolled' ? 'Duels Beneath the Bell Tower' : 'The Wandering Hero') });
     Object.defineProperty(this.core[11], 'desc', { get: () => (A().choice === 'enrolled' ? 'Climb to Academy rank #60 through rank duels.' : 'Reach Lv 15 on the open road.') });
-    for (const ch of [...this.core, ...Object.values(this.routes).flat()]) this.T.byId.set(ch.id, ch);
+    this.addSteps({ H, b, lv, dc, met, rec, A });
+    for (const ch of [...this.core, ...Object.values(this.routes).flat()]) { this.T.byId.set(ch.id, ch); for (const st2 of ch.steps) this.T.byId.set(st2.id, st2); }
     void U; void HEROINES;
   }
+  // Expansion 8: every chapter becomes an arc of 3–6 sequential quests ('GOAL' = the chapter's original objective)
+  addSteps({ H, b, lv, dc, met, rec, A }) {
+    const g = this.game, X = this.exp, U = X.unlocks, pl = g.player, st = g.state, R = () => X.rules?.d || {};
+    const hits = () => ['blade', 'spear', 'heavy', 'dagger', 'bow', 'staff'].reduce((a, k) => a + U.c('hit:' + k), 0);
+    const access = () => Object.keys(R().access || {}).length, disc = () => st.travel?.discovered?.length || 0, fog = () => Math.round((X.rules?.fog.count || 0) / 196);
+    const dk = () => Object.entries(U.d.c).filter(([k]) => k.startsWith('dk:')).reduce((a, [, v]) => a + v, 0);
+    const minis = () => Object.keys(g.bosses?.d.slain || {}).filter((k) => k.startsWith('mb_')).length;
+    const maxFam = () => Math.max(0, ...CORE8.flatMap((a, i) => CORE8.slice(i + 1).map((c) => Math.floor(this.F.fam(a, c)))));
+    const CS = {
+      1: ['GOAL', ['Take Stock', 'Check your starting gear and gold.', () => b(g.inventory.d.gear.length || st.progress.gold > 0)], ['The Tome of Fate', 'Open the Grand Quest Tome (J or 📖).', () => b(U.d.c.opened)]],
+      2: [['Draw Your Weapon', 'Press R (or ⚔) to draw — or simply attack.', () => b(!X.d.sheathed || hits() > 0)], ['First Kill', 'Defeat a monster.', () => [U.c('kill'), 1]], ['Five Foes', 'Defeat 5 monsters.', () => [U.c('kill'), 5]], 'GOAL'],
+      3: [['The Capital', 'Reach a walled city.', () => b(access() || X.rules?.cityAt(pl.pos.x, pl.pos.z))], 'GOAL', ['First Contract', 'Accept a quest from the Guild Quest Board.', () => b((g.guild?.d.active?.length || 0) + (g.guild?.d.points || 0))], ['Guild Merit 50', 'Earn 50 Guild points.', () => [g.guild?.d.points || 0, 50]]],
+      4: [['At the Gate', 'Talk to a gate guard, or buy a Visitor Pass.', () => b(access() + Object.keys(R().visitor || {}).length)], 'GOAL', ['A Second City', 'Earn entry to a second city.', () => [access(), 2]]],
+      5: ['GOAL', ['Three Circles', 'Discover a third Teleport Circle.', () => [disc(), 3]], ['Wayfarer', 'Discover four Teleport Circles.', () => [disc(), 4]]],
+      6: ['GOAL', ['An Offering', 'Spend time with Celestia or bring her a gift (affection 10).', () => [Math.floor(H('celestia').aff), 10]], ['The Oracle\'s Stillness', 'Celestia story chapter 1.', () => [H('celestia').stage, 1]]],
+      7: [['The Royal District', 'Find Royal Herald Cedric at the edge of Aurelia\'s Royal District.', () => b(this.fl.heraldSeen || A().choice)], 'GOAL', ['First Step on Your Path', 'Enrolled: attend an Academy event or duel. Free: explore 2% of the world.', () => (A().choice === 'enrolled' ? [(A().ev || 0) + (A().duels || 0), 1] : [fog(), 2])]],
+      8: [['Meet a Heroine', 'Meet any of the eight heroines.', () => [met(), 1]], ['Earn Her Trust', 'Raise any heroine\'s affection to 10.', () => b(CORE8.some((k) => H(k).aff >= 10))], 'GOAL', ['Fight Together', 'Win 10 battles with a heroine in your party.', () => [Math.max(0, ...CORE8.map((k) => H(k).kills)), 10]]],
+      9: [['A Door Below', 'Discover a dungeon entrance (⛩).', () => b(Object.keys(R().seenD || {}).length)], 'GOAL', ['Purge the Depths', 'Defeat 25 monsters inside dungeons.', () => [dk(), 25]]],
+      10: [['Guild E-Rank', 'Reach Guild E-Rank.', () => [g.guild?.registered ? g.guild.rank : 0, 1]], ['Merit 300', 'Earn 300 Guild points.', () => [g.guild?.d.points || 0, 300]], 'GOAL'],
+      11: [['Two Hearts', 'Meet two heroines.', () => [met(), 2]], ['Three Hearts', 'Meet three heroines.', () => [met(), 3]], 'GOAL', ['A Shared Story', 'Finish a story chapter with any heroine.', () => b(HEROINE_KEYS.some((k) => H(k).stage >= 1))]],
+      12: [['Sharpen Your Skills', 'Land 200 combo hits.', () => [hits(), 200]], ['Lv 10', 'Reach Lv 10.', lv(10)], 'GOAL'],
+      13: [['Six Destinies', 'Meet six heroines.', () => [met(), 6]], 'GOAL', ['Three Companions', 'Recruit three heroines.', () => [rec(), 3]], ['Familiar Faces', 'Two heroines reach familiarity 30.', () => [maxFam(), 30]]],
+      14: [['Three Dungeons', 'Clear three dungeons.', () => [dc(), 3]], ['Four Dungeons', 'Clear four dungeons.', () => [dc(), 4]], 'GOAL'],
+      15: [['A Lesser Calamity', 'Defeat a mini-boss (⭐ on the map).', () => [minis(), 1]], ['Hunter of Legends', 'Defeat two mini-bosses.', () => [minis(), 2]], 'GOAL'],
+      16: [['Lv 20', 'Reach Lv 20.', lv(20)], ['Lv 25', 'Reach Lv 25.', lv(25)], ['Threads of Fate', 'Discover 10 branches on the Tree of Fates.', () => [Object.keys(this.F.meta.discovered).length, 10]], 'GOAL'],
+    };
+    // route chapters: prepare → route trial → resolve → the chapter's objective
+    const nightKills = () => Object.entries(U.d.c).filter(([k]) => k.startsWith('n:')).reduce((a, [, v]) => a + v, 0);
+    const partyMin = () => CORE8.reduce((a, k) => a + (H(k).partyT || 0), 0);
+    const TRIAL = {
+      demon: [(i) => ['Fiend Hunt', `Defeat ${10 * (i + 1)} demons and imps.`, () => [U.c('k:demon_soldier') + U.c('k:imp'), 10 * (i + 1)]], (i) => ['Night Stalker', `Win ${5 * (i + 1)} battles after dark.`, () => [nightKills(), 5 * (i + 1)]]],
+      dragon: [(i) => ['Wyrmling Trials', `Defeat ${5 * (i + 1)} wyverns.`, () => [U.c('k:wyvern'), 5 * (i + 1)]], (i) => ['Lords of the Sky', `Defeat ${5 * (i + 1)} griffins.`, () => [U.c('k:griffin'), 5 * (i + 1)]]],
+      shadow: [(i) => ['Silent Finishers', `Land ${5 * (i + 1)} hit-stop finishers.`, () => [U.c('hitstop'), 5 * (i + 1)]], (i) => ['Untouchable', `Land ${3 * (i + 1)} perfect parries.`, () => [U.c('parry'), 3 * (i + 1)]]],
+      headmaster: [(i) => ['Dueling Practice', `Fight ${i + 1} Academy rank duels.`, () => [A().duels || 0, i + 1]], (i) => ['Spell Drills', `Cast ${20 * (i + 1)} skills.`, () => [U.c('cast'), 20 * (i + 1)]]],
+      unbound: [(i) => ['Uncharted', `Explore ${i + 2}% of Astraea.`, () => [fog(), i + 2]], (i) => ['Road Warrior', `Defeat ${25 * (i + 1)} monsters.`, () => [U.c('kill'), 25 * (i + 1)]]],
+      yandere: [(i) => ['Hold Them Close', `Spend ${5 * (i + 1)} minutes with heroines in your party.`, () => [Math.floor(partyMin()), 5 * (i + 1)]], (i) => ['Mending Hearts', `Raise your heroines' total affection to ${50 * (i + 1)}.`, () => [Math.floor(CORE8.reduce((a, k) => a + H(k).aff, 0)), 50 * (i + 1)]]],
+    };
+    const make = (ch, list) => {
+      ch.goal = ch.prog;
+      ch.steps = list.map((x, i) => {
+        const s2 = x === 'GOAL' ? { title: null, desc: null, prog: ch.goal, goal: true } : { title: x[0], desc: x[1], prog: x[2] };
+        const o = { id: `${ch.id}.${i + 1}`, n: ch.n, lv: ch.lv, tab: 'chapter', chapter: ch, step: i + 1, prog: s2.prog };
+        if (s2.goal) { Object.defineProperty(o, 'title', { get: () => `${ch.title}` }); Object.defineProperty(o, 'desc', { get: () => ch.desc }); } else { o.title = s2.title; o.desc = s2.desc; }
+        return o;
+      });
+      ch.prog = () => [ch.steps.filter((x) => this.fl.ch[x.id]).length, ch.steps.length];
+    };
+    for (const ch of this.core) make(ch, CS[ch.n] || ['GOAL']);
+    for (const [r, list] of Object.entries(this.routes)) list.forEach((ch, i) => make(ch, [['Prepare', `Reach Lv ${Math.max(1, Math.ceil(ch.lv * 0.75))}.`, lv(Math.max(1, Math.ceil(ch.lv * 0.75)))], TRIAL[r][0](i), TRIAL[r][1](i), 'GOAL']));
+  }
+  stepDone(x) { try { const [a, m] = x.prog(); return a >= m; } catch { return false; } }
+  chDone(ch) { return ch.steps.every((x) => this.fl.ch[x.id]); }
   // which route this timeline is on (committed once its first chapter is complete)
   route() {
     const fl = this.fl; if (fl.storyRoute) return fl.storyRoute;
@@ -103,7 +156,7 @@ export class StoryChapters {
   }
   chapters() { const r = this.route(); return [...this.core, ...(r ? this.routes[r] : [])]; }
   isDone(ch) { try { const [a, m] = ch.prog(); return a >= m; } catch { return false; } }
-  next() { return this.chapters().find((c) => !this.fl.ch[c.id] && (c.route || !this.isDone(c))) || null; }
+  next() { const ch = this.chapters().find((c) => !this.fl.ch[c.id]); return ch ? ch.steps.find((x) => !this.fl.ch[x.id]) || null : null; }
 
   // ---------------------------------------------------------------------------------------------
   hookTome() {
@@ -119,24 +172,36 @@ export class StoryChapters {
   }
   renderChapters(B) {
     const T = this.T, UI = T.ui, fl = this.fl, route = this.route(), seen = this.F.meta.routes || [];
-    const card = (c, locked = false) => {
-      let [a, m] = [0, 1]; try { [a, m] = c.prog(); } catch { /* ignore */ }
-      const dn = fl.ch[c.id], pct = Math.max(0, Math.min(100, a / m * 100)), pinned = T.d.pins.includes(c.id);
-      return `<div class="card tq-card ${dn ? 'dim' : ''}" style="${c.route ? `border-color:${ROUTES[c.route].color}` : ''}"><div class="t">${dn ? '✔' : '◇'} Chapter ${c.n} — ${esc(c.title)} <span class="muted" style="font-size:11px">· Lv ${c.lv}</span></div><div class="s">${esc(c.desc)}</div>
-        ${locked ? '' : `<div class="row" style="flex-wrap:nowrap"><div class="bar tq-bar" style="flex:1"><i style="width:${dn ? 100 : pct}%"></i><span>${dn ? 'Complete' : `${Math.min(a, m).toLocaleString()} / ${m.toLocaleString()}`}</span></div>${dn ? '' : `<button class="btn small ${pinned ? 'gold' : ''}" data-pinch="${c.id}">📌${pinned ? ' Pinned' : ' Pin'}</button>`}</div>`}</div>`;
+    UI.chOpen = UI.chOpen || {};
+    const cur = this.chapters().find((c) => !fl.ch[c.id]);
+    const bar = (a, m, dn) => `<div class="bar tq-bar" style="flex:1"><i style="width:${dn ? 100 : Math.max(0, Math.min(100, a / m * 100))}%"></i><span>${dn ? 'Complete' : `${Math.min(a, m).toLocaleString()} / ${m.toLocaleString()}`}</span></div>`;
+    const card = (c) => {
+      const dn = fl.ch[c.id], nDone = c.steps.filter((x) => fl.ch[x.id]).length, open = UI.chOpen[c.id] ?? (c === cur);
+      const first = c.steps.find((x) => !fl.ch[x.id]);
+      const steps = !open ? '' : `<div class="ch-steps">${c.steps.map((x, i) => {
+        let [a, m] = [0, 1]; try { [a, m] = x.prog(); } catch { /* ignore */ }
+        const d2 = fl.ch[x.id], pinned = T.d.pins.includes(x.id), now = x === first;
+        return `<div class="ch-step ${now ? 'cur' : ''}"><div class="t" style="font-size:12.5px">${d2 ? '✔' : now ? '▶' : '◇'} <span class="muted">${x.id}</span> Quest ${i + 1}/${c.steps.length}: ${esc(x.title)}</div><div class="s">${esc(x.desc)}</div>
+          <div class="row" style="flex-wrap:nowrap">${bar(a, m, d2)}${d2 ? '' : `<button class="btn small ${pinned ? 'gold' : ''}" data-pinch="${x.id}">📌${pinned ? ' Pinned' : ' Pin'}</button>`}</div></div>`;
+      }).join('')}</div>`;
+      return `<div class="card tq-card ${dn ? 'dim' : ''}" style="${c.route ? `border-color:${ROUTES[c.route].color}` : ''}"><div class="t ch-head" data-ch="${c.id}">${open ? '▾' : '▸'} ${dn ? '✔' : '◇'} Chapter ${c.n} — ${esc(c.title)} <span class="muted" style="font-size:11px">· ${nDone}/${c.steps.length} quests · Lv ${c.lv}</span></div>
+        <div class="row" style="flex-wrap:nowrap">${bar(nDone, c.steps.length, dn)}</div>${steps}</div>`;
     };
-    const core = this.core.map((c) => card(c)).join('');
+    const opened = fl.ch.CH16 || this.core.filter((c) => fl.ch[c.id]).length >= 12;
+    const nq = (list) => list.reduce((a, c) => a + c.steps.length, 0);
     let routeHtml = '';
-    if (route) routeHtml = `<div class="h2" style="margin:10px 0 4px;color:${ROUTES[route].color}">${ROUTES[route].icon} Chapters 17–28 · ${ROUTES[route].name}${fl.ch.CH16 || this.core.filter((c) => fl.ch[c.id]).length >= 12 ? '' : ' <span class="muted">(opens after the Core Saga)</span>'}</div><div class="cards">${this.routes[route].map((c) => card(c)).join('')}</div>`;
-    else routeHtml = `<div class="card" style="margin-top:10px"><div class="t">◇ Chapters 17–28 — The Branching Road</div><div class="s">Your next choices decide which route your story takes: the Academy invitation, the hearts you win or break, the Demon King and the Dragon Lord.</div></div>`;
+    if (route) routeHtml = `<div class="h2" style="margin:10px 0 4px;color:${ROUTES[route].color}">${ROUTES[route].icon} Chapters 17–28 · ${ROUTES[route].name}${opened ? '' : ' <span class="muted">(opens after the Core Saga)</span>'}</div><div class="cards">${this.routes[route].map(card).join('')}</div>`;
+    else routeHtml = '<div class="card" style="margin-top:10px"><div class="t">◇ Chapters 17–28 — The Branching Road</div><div class="s">Your next choices decide which route your story takes: the Academy invitation, the hearts you win or break, the Demon King and the Dragon Lord.</div></div>';
     const others = Object.keys(ROUTES).filter((k) => k !== route).map((k) => seen.includes(k)
-      ? `<div class="card dim"><div class="t">${ROUTES[k].icon} ${ROUTES[k].name} <span class="muted">· lived in a past timeline</span></div><div class="s">${this.routes[k].map((c) => `Ch ${c.n}: ${esc(c.title)}`).join(' · ')}</div></div>`
-      : '<div class="card dim"><div class="t">🔒 Chapter ?? — Alternate Timeline Route</div><div class="s">12 sealed chapters. Unlock via Celestia\'s Chrono Regression.</div></div>').join('');
-    const done = [...this.core, ...(route ? this.routes[route] : [])].filter((c) => fl.ch[c.id]).length;
-    B.innerHTML = `<div class="row tome-head"><b>📖 Story Chapters</b><span class="muted">${done} / 28 complete this timeline · ${Object.keys(ROUTES).length} routes, many endings</span><button class="btn small" data-mil>🏁 Saga Milestones (${T.tabStats('main')[1]})</button></div>
-      <div class="h2" style="margin:4px 0">Chapters 1–16 · The Core Saga</div><div class="cards">${core}</div>${routeHtml}
+      ? `<div class="card dim"><div class="t">${ROUTES[k].icon} ${ROUTES[k].name} <span class="muted">· lived in a past timeline</span></div><div class="s">${this.routes[k].map((c) => `Ch ${c.n}: ${esc(c.title)} (${c.steps.length} quests)`).join(' · ')}</div></div>`
+      : `<div class="card dim"><div class="t">🔒 Chapter ?? — Alternate Timeline Route: Unlock via Celestia's Chrono Regression</div><div class="s">12 sealed chapters · ${nq(this.routes[k])} sealed quests (Quest ?? … ??).</div></div>`).join('');
+    const total = nq(this.core) + (route ? nq(this.routes[route]) : 0), done = [...this.core, ...(route ? this.routes[route] : [])].reduce((a, c) => a + c.steps.filter((x) => fl.ch[x.id]).length, 0);
+    const chDone = [...this.core, ...(route ? this.routes[route] : [])].filter((c) => fl.ch[c.id]).length;
+    B.innerHTML = `<div class="row tome-head"><b>📖 Story Chapters</b><span class="muted">${chDone} / 28 chapters · ${done} / ${total} story quests this timeline · ${Object.keys(ROUTES).length} routes, many endings</span><button class="btn small" data-mil>🏁 Saga Milestones (${T.tabStats('main')[1]})</button></div>
+      <div class="h2" style="margin:4px 0">Chapters 1–16 · The Core Saga</div><div class="cards">${this.core.map(card).join('')}</div>${routeHtml}
       <div class="h2" style="margin:10px 0 4px">Other Routes</div><div class="cards">${others}</div>`;
     B.querySelector('[data-mil]').addEventListener('click', () => { UI.chapView = false; UI.render(); });
+    B.querySelectorAll('[data-ch]').forEach((n) => n.addEventListener('click', () => { const id = n.dataset.ch, c = this.chapters().find((x) => x.id === id) || Object.values(this.routes).flat().find((x) => x.id === id); UI.chOpen[id] = !(UI.chOpen[id] ?? (c === cur)); UI.render(); }));
     B.querySelectorAll('[data-pinch]').forEach((n) => n.addEventListener('click', () => { T.pin(n.dataset.pinch); UI.render(); }));
   }
   hookFates() {
@@ -148,21 +213,31 @@ export class StoryChapters {
   update(dt) {
     if (this.game.mode !== 'play') return;
     this.t -= dt; if (this.t > 0) return; this.t = 1;
-    const fl = this.fl, F = this.F, route = this.route();
+    const fl = this.fl, F = this.F, route = this.route(), pl = this.game.player;
     if (route) { F.meta.routes = F.meta.routes || []; if (!F.meta.routes.includes(route)) F.meta.routes.push(route); }
+    if (this.exp.academy?.herald) fl.heraldSeen = 1;
     const coreDone = this.core.filter((c) => fl.ch[c.id]).length, open = fl.ch.CH16 || coreDone >= 12;   // the routes open after the Core Saga
+    let marks = 0;
     for (const c of this.chapters()) {
-      if (c.route && !open) continue;
-      if (fl.ch[c.id] || !this.isDone(c)) continue;
-      fl.ch[c.id] = 1;
-      if (c.route && c.n === 17) fl.storyRoute = c.route;      // the route is now this timeline's story
-      const pl = this.game.player, xp = 60 + c.lv * 6, gold = 30 + c.lv * 2;
-      pl.addXp(xp); pl.addGold(gold, true);
-      this.exp.banner(`📖 CHAPTER ${c.n} COMPLETE`, `${c.title.toUpperCase()} · +${xp} XP`, c.route ? ROUTES[c.route].color : '#ffd36a');
-      F.ep(`Chapter ${c.n}: ${c.title}`, c.route ? ROUTES[c.route].name : 'Main Story', c.desc);
-      this.T.d.pins = this.T.d.pins.filter((id) => id !== c.id);
-      bus.emit('toast', { text: `📖 Chapter ${c.n} complete: ${c.title}`, cls: 'levelup' });
-      break;   // one chapter per second keeps banners readable
+      if ((c.route && !open) || fl.ch[c.id]) continue;
+      const s2 = c.steps.find((x) => !fl.ch[x.id]);   // quests inside a chapter are sequential
+      if (s2 && this.stepDone(s2)) {
+        fl.ch[s2.id] = 1; marks++;
+        const xp = 20 + c.lv * 2; pl.addXp(xp);
+        this.T.d.pins = this.T.d.pins.filter((id) => id !== s2.id);
+        bus.emit('toast', { text: `✔ Chapter ${c.n} · ${s2.title} (+${xp} XP)` });
+      }
+      if (this.chDone(c)) {
+        fl.ch[c.id] = 1;
+        if (c.route && c.n === 17) fl.storyRoute = c.route;      // the route is now this timeline's story
+        const xp = 60 + c.lv * 6, gold = 30 + c.lv * 2;
+        pl.addXp(xp); pl.addGold(gold, true);
+        this.exp.banner(`📖 CHAPTER ${c.n} COMPLETE`, `${c.title.toUpperCase()} · +${xp} XP`, c.route ? ROUTES[c.route].color : '#ffd36a');
+        F.ep(`Chapter ${c.n}: ${c.title}`, c.route ? ROUTES[c.route].name : 'Main Story', c.desc);
+        this.T.d.pins = this.T.d.pins.filter((id) => id !== c.id);
+        break;   // one chapter per second keeps banners readable
+      }
+      if (marks >= 3) break;
     }
   }
 }

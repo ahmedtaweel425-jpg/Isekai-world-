@@ -488,3 +488,24 @@ body.touch-mode .tome-tracker { font-size: 10.5px; }
 
 /* Patch 7.5 — draw / sheathe */
 .hud-buttons .sheathe-btn.on { background: rgba(255, 140, 80, .28); border-color: #ff9a60; }
+
+/* Expansion 8 — collapsible HUD toolbar, deep creator, evolution tiers */
+.hud-buttons { align-items: center; }
+.hud-items { display: flex; gap: inherit; overflow: hidden; max-width: 0; transition: max-width .35s ease, opacity .25s ease; opacity: 1; }
+.hud-buttons.collapsed .hud-items { opacity: 0; pointer-events: none; }
+.hud-toggle { font-size: 15px !important; min-width: 34px; }
+.hud-toggle.on { background: rgba(150, 120, 255, .35); border-color: #c8b8ff; }
+.creator-section.deep { border-left: 2px solid #c8a0ff; padding-left: 8px; }
+.creator-section.deep .setting { display: grid; grid-template-columns: 110px 1fr 42px; align-items: center; gap: 6px; font-size: 12px; }
+.lk-color { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; margin-right: 8px; }
+.lk-color input, .lk-acc input { width: 30px; height: 24px; padding: 0; border: none; background: none; }
+.lk-accs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; }
+.lk-acc { display: flex; align-items: center; gap: 4px; }
+.randomize-btn { font-size: 14px !important; padding: 6px 14px !important; }
+.zoom-ctl { position: absolute; right: 12px; bottom: 70px; display: flex; align-items: center; gap: 6px; padding: 6px 10px; pointer-events: auto; }
+.zoom-ctl input { width: 120px; }
+.evo-tier { margin: 3px 0; line-height: 1.35; }
+.ch-head { cursor: pointer; }
+.ch-steps { margin-top: 6px; display: flex; flex-direction: column; gap: 5px; }
+.ch-step { border-left: 2px solid rgba(255,255,255,.15); padding-left: 8px; }
+.ch-step.cur { border-left-color: #7affc8; }

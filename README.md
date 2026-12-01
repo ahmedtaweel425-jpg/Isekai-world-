@@ -11,6 +11,30 @@ python3 -m http.server 8000      # any static server works
 ```
 ES modules need to be served over HTTP; opening `index.html` directly with `file://` won't work. Three.js r160 is bundled in `vendor/` so the game runs offline; if that copy is missing, it loads from the jsDelivr CDN instead.
 
+## Expansion Update 8 — Deep Character Creator, 6-Tier Evolutions & HUD Polish
+- **Deep 3D Character Creator** (every original option is still there, with new controls layered on top):
+  - a big **🎲 Randomize** button that rolls every trait;
+  - gender, plus Height, Build, Torso, Limb and Head sliders;
+  - face shapes and eye shapes, separate left and right eye colours (heterochromia), and an eye-glow switch;
+  - a full skin palette with a colour picker;
+  - modular front and back hair with a highlight tint;
+  - colourable accessories: demon horns, elf ears, tail, halo, eye patch, glasses and battle scars;
+  - layered outfit styles (Academy uniform, kimono, gothic dress, military coat, idol) with primary and secondary colours;
+  - a custom mana-aura colour;
+  - drag to orbit 360° and zoom with the wheel or the 🔍 slider.
+
+  Everything is saved and shown in-game. The extra parts are baked into the existing character meshes, so they cost no extra draw calls.
+- **6 class evolution tiers to Lv 1000:** Base (Lv 1) → Awakened (Lv 50) → Master (Lv 150) → Grandmaster (Lv 350) → Mythic Sovereign (Lv 650) → **Transcendent God-Tier (Lv 1000 + Apex Trial)**. Each tier multiplies your stats (×1.1 / 1.25 / 1.5 / 2 / 3) and adds a passive:
+  - Awakened: +8% critical chance.
+  - Master: elemental mastery.
+  - Grandmaster: Battle Trance and Unbroken Will, plus a stronger aura.
+  - Mythic Sovereign: a free nova every 12th hit.
+  - Transcendent: Godhood (+25% damage, regeneration, survive a lethal blow once every 90 s) and a permanent divine aura.
+
+  Tiers 5 and 6 each grant a signature ultimate. Every tier has a trial, all tracked in the Quest Tome and the ⚔ Classes encyclopedia.
+- **Collapsible toolbar:** the top-right icons fold into one **☰** button (collapsed by default). The pause-menu button is now ⏸.
+- **Story chapters as quest arcs:** each of the 28 chapters now holds 3–4 sequential quests (54 in the Core Saga plus 48 per route, so 102 story quests per timeline). Chapters fold open and closed, and sealed routes list their sealed quests.
+
 ## Polish Patch 7.5 — Origins, Story Chapters, Sheathing & English
 - **5 Isekai Origins with their own opening scene:** 👑 a summoning circle in Aurelia's throne room (King Aldric and Crown Princess Seraphina, starter gear, 300 gold, a Royal Ward pass); 🏰 waking in your noble estate (your steward, 2,500 gold, the Noble Crest); 🌲 falling out of a rift at a forest shrine (a survival kit); 😈 waking on a dark altar on the Netheris border (a hooded Lilith's warning and a blade, then border scouts); and the new ✨ **Celestia's Divine Summoning** (her shrine, +15% mana and skill regen, +25 Celestia affection, a Divine Guild Pass that opens every gate, then a teleport to Aurelia's gates).
 - **28-chapter Main Story** in the Quest Tome: Chapters 1–16 are the Core Saga. Chapters 17–28 branch into one of six routes (Demon Throne, Dragon Sovereign & Four Gods, Shadow Eminence, Academy Headmaster, Unbound Wanderer, Yandere Tragedy) decided by your choices. Routes you haven't lived yet show as sealed "Chapter ??" entries that only Chrono Regression opens. All endings stay reachable; the old main-story milestones are under 🏁 Saga Milestones.

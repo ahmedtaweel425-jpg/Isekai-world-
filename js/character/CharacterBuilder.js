@@ -10,7 +10,7 @@ import { clamp, damp, lerp, mulberry32, hashString, TAU } from '../core/utils.js
 // vertex-coloured mesh so a fully-dressed character costs ~20 draw calls instead of ~150.
 // ------------------------------------------------------------------------------------------------
 export const SHARED = {};
-export const BUILD_HOOK = { fn: null };
+export const BUILD_HOOK = { fn: null, extra: null, post: null };   // extra: look fields merged in; post(rig, a): add parts before baking
 function shared() {
   if (SHARED.toon) return SHARED;
   // The active art style may later swap these for its PBR family (see ArtStyle.js).
@@ -629,6 +629,7 @@ export function buildCharacter(app = {}) {
     halo: false, scar: 'none', armor: 'casual', armorColor: '#3c4a8a', trimColor: '#e8c060', cape: 'none', capeColor: '#8a1c3c',
     weapon: 'sword', aura: null, scale: 1, bulk: 1, outline: true, seed: 1, bootColor: '#2a1e1a', clothColor: '#2a2a3a',
   }, app);
+  if (BUILD_HOOK.extra) Object.assign(a, BUILD_HOOK.extra);   // Expansion 8: deep character-creator look
   if (BUILD_HOOK.fn) BUILD_HOOK.fn(a);   // racial evolution / half-breed visuals for the player (RaceSystem.js)
   const rng = mulberry32(typeof a.seed === 'number' ? a.seed : hashString(String(a.seed)));
   const race = a._raceDef || RACES[a.race] || RACES.human;
@@ -666,11 +667,15 @@ export function buildCharacter(app = {}) {
   part(torso, UNIT.cyl, skin, 0, 0.56, 0, 0.05, 0.1, 0.05);
   // Head (anime proportions: large cranium, small pointed chin)
   part(head, UNIT.sphere, skin, 0, 0.2, 0, 0.2, 0.215, 0.2);
-  part(head, UNIT.sphere, skin, 0, 0.1, 0.03, 0.14, 0.12, 0.15);
+  const FACE = { oval: [1, 1, 1], round: [1.12, 0.92, 1.05], sharp: [0.86, 1.08, 1.05], square: [1.1, 1.0, 0.98], soft: [1.04, 0.96, 1] }[a.face] || [1, 1, 1];
+  part(head, UNIT.sphere, skin, 0, 0.1, 0.03, 0.14 * FACE[0], 0.12 * FACE[1], 0.15 * FACE[2]);
   // Eyes: glowing iris + highlight, brows, mouth
+  const EYE = { round: [1, 1, 0], sharp: [1.12, 0.72, 0.18], sleepy: [1.05, 0.6, -0.05], big: [1.15, 1.25, 0], cat: [1.05, 0.85, 0.3] }[a.eyeShape] || [1, 1, 0];
+  const glowB = [0.7, 1.5, 2.8][a.eyeGlow ?? 1] ?? 1.5;
   for (const s of [-1, 1]) {
-    part(head, UNIT.sphere, 0xffffff, s * 0.075, 0.19, 0.172, 0.05, 0.058, 0.02, { glow: true });
-    part(head, UNIT.sphere, a.eyeColor, s * 0.075, 0.187, 0.182, 0.038, 0.05, 0.015, { glow: true, boost: 1.5 });
+    const ec = s < 0 ? (a.eyeR || a.eyeColor) : (a.eyeL || a.eyeColor);
+    part(head, UNIT.sphere, 0xffffff, s * 0.075, 0.19, 0.172, 0.05 * EYE[0], 0.058 * EYE[1], 0.02, { glow: true, rz: s * EYE[2] });
+    part(head, UNIT.sphere, ec, s * 0.075, 0.187, 0.182, 0.038 * EYE[0], 0.05 * EYE[1], 0.015, { glow: true, boost: glowB, rz: s * EYE[2] });
     part(head, UNIT.sphere, 0x101018, s * 0.075, 0.183, 0.19, 0.016, 0.026, 0.01, { glow: true });
     part(head, UNIT.sphere, 0xffffff, s * 0.075 + 0.012, 0.205, 0.195, 0.009, 0.009, 0.006, { glow: true, boost: 2 });
     part(head, UNIT.box, hair, s * 0.078, 0.255, 0.18, 0.065, 0.012, 0.02, { rz: s * -0.15 });
@@ -732,6 +737,7 @@ export function buildCharacter(app = {}) {
     if (a.weapon === 'daggers') buildWeapon(rig, handL, 'daggers', elemColor, a.weaponScale || 1);
   }
 
+  if (BUILD_HOOK.post) BUILD_HOOK.post(rig, a);   // Expansion 8: accessories, modular hair, outfit overlays, proportions
   bake(root, a.outline);
 
   // Cape (vertex animated cloth, not baked)
