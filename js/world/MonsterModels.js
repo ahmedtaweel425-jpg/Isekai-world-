@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MeshKit } from '../character/CharacterBuilder.js';
 import { damp } from '../core/utils.js';
 
-const { part, spike, bake, UNIT } = MeshKit;
+const { part, spike, bake, UNIT_SOFT: UNIT } = MeshKit;   // smooth creature shapes (Expansion 8.1)
 
 // Non-humanoid procedural creature rigs. Each returns { root, body, animate(dt, s), height, joints }.
 

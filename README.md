@@ -11,6 +11,18 @@ python3 -m http.server 8000      # any static server works
 ```
 ES modules need to be served over HTTP; opening `index.html` directly with `file://` won't work. Three.js r160 is bundled in `vendor/` so the game runs offline; if that copy is missing, it loads from the jsDelivr CDN instead.
 
+## Expansion 8.1 — Two Character Looks
+Pick one on the title screen or in the pause menu (**Character Look**). The game reloads with your choice.
+- **✨ Smooth Procedural** (default): every character and monster is still code-built, now from soft shapes: dense spheres, rounded boxes, bevelled cylinders, tapered limbs and a sculpted torso, instead of visible balls and blocks. Every creator option still works and the game stays tiny.
+- **🎎 3D Models**: real 3D model files.
+  - The hero becomes an anime VRM character. On PC Ultra, heroines in your party do too, with tinted hair.
+  - Golems become an animated robot and wolves an animated fox.
+  - The VRM is driven by the game's own animation system, so every combo, stance, dash and skill pose still plays.
+  - This look downloads about 11 MB and ignores most body and face options from the creator.
+
+  Model credits: assets/models/CREDITS.md.
+- Performance: buildings made of many pieces (Colosseum, Throne Hall, Guild HQ) are merged at load, and Mobile Lite shows the 2 nearest townsfolk. Mobile Lite stays under 250 draw calls in both looks.
+
 ## Expansion Update 8 — Deep Character Creator, 6-Tier Evolutions & HUD Polish
 - **Deep 3D Character Creator** (every original option is still there, with new controls layered on top):
   - a big **🎲 Randomize** button that rolls every trait;

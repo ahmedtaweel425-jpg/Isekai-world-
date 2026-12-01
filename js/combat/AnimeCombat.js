@@ -285,9 +285,9 @@ export class AnimeCombat {
   }
   updateTrail(dt) {
     const pl = this.game.player, rig = pl.rig, d = pl.actionData;
-    const swinging = this.trailOn && d && !d.ranged && pl.actionT > 0.18 && pl.actionT < 0.85 && rig?.weaponTip && rig.joints?.handR;
+    const hand = rig?.attach?.handR || rig?.joints?.handR, swinging = this.trailOn && d && !d.ranged && pl.actionT > 0.18 && pl.actionT < 0.85 && rig?.weaponTip && hand;
     if (swinging) {
-      const tip = rig.weaponTip.getWorldPosition(new THREE.Vector3()), hand = rig.joints.handR.getWorldPosition(new THREE.Vector3());
+      const tip = rig.weaponTip.getWorldPosition(new THREE.Vector3()), hand = (rig.attach?.handR || rig.joints.handR).getWorldPosition(new THREE.Vector3());
       const base = hand.lerp(tip, 0.25);
       this.samples.unshift({ a: base, b: tip, life: 1 });
     }

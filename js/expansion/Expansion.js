@@ -32,6 +32,8 @@ import { StoryChapters } from '../progression/StoryChapters.js';
 import { DeepCreator } from '../character/DeepCreator.js';
 import { Evolution6 } from '../progression/Evolution6.js';
 import { HudToolbar } from '../ui/HudToolbar.js';
+import { ModelLook } from '../engine/ModelLook.js';
+import { mergeStatic } from '../engine/StaticMerge.js';
 
 // ================================================================================================
 // Expansion Update 1 hub. Everything here hooks into the existing engine from the outside
@@ -103,7 +105,9 @@ export class Expansion {
     this.chapters = new StoryChapters(game, this);     // Patch 7.5: 28-chapter branching main story
     this.deepLook = new DeepCreator(game, this);       // Expansion 8: deep 3D character creator + Randomize
     this.evo6 = new Evolution6(game, this);            // Expansion 8: 6-tier class evolutions to Lv 1000
+    this.models = new ModelLook(game, this);           // Expansion 8.1: Smooth Procedural / 3D Models look switch
     this.toolbar = new HudToolbar(game);               // Expansion 8: collapsible top-right toolbar (built last)
+    this.mergedPieces = mergeStatic(game.renderer.scene);   // Expansion 8.1: many-piece buildings → one mesh per material
     { const R = this.residents, t = R.targets.bind(R); R.targets = () => { const a = t(), b = this.factions.target(); if (b) a.push(b); a.push(...this.artifacts.targets()); return a; }; }
     this.game.player.recalc(false);
     window.addEventListener('keydown', (e) => {
@@ -249,7 +253,7 @@ export class Expansion {
     this.residents.update(dt);
     this.cityLife.update(dt);
     this.legion.update(dt); this.royal.update(dt); this.factions.update(dt); this.classes.update();
-    this.artifacts.update(dt); this.combat.update(dt); this.squad.update(); this.fates.update(dt); this.levels.update(dt); this.academy.update(dt); this.rules.update(dt); this.combat5.update(dt); this.sound.update(dt); this.unlocks.update(dt); this.tome.update(dt); this.origins.update(); this.sheathe.update(); this.chapters.update(dt); this.evo6.update(dt);
+    this.artifacts.update(dt); this.combat.update(dt); this.squad.update(); this.fates.update(dt); this.levels.update(dt); this.academy.update(dt); this.rules.update(dt); this.combat5.update(dt); this.sound.update(dt); this.unlocks.update(dt); this.tome.update(dt); this.origins.update(); this.sheathe.update(); this.chapters.update(dt); this.evo6.update(dt); this.models.update(dt);
     this.cities.update(dt, g.elapsed);
     if (this.buff > 0) this.buff -= dt;
     // chrono snapshots: only in calm moments, never while a boss is near

@@ -42,7 +42,7 @@ export class DeepCreator {
   // ---------------------------------------------------------------------------------------------
   // extra geometry, baked with the rig (head / torso / hips / shoulder joints)
   post(rig, a, L) {
-    const { part, spike, UNIT } = MeshKit, J = rig.joints, head = J.head, torso = J.torso, hips = J.hips, V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const { part, spike, UNIT_SOFT: UNIT } = MeshKit, J = rig.joints, head = J.head, torso = J.torso, hips = J.hips, V = (x, y, z) => new THREE.Vector3(x, y, z);
     const hair = a.hairColor, hl = L.hl || hair, A = L.acc || {};
     // proportions
     head.scale.setScalar(L.head || 1);

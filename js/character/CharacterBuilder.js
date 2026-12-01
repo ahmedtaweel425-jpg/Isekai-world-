@@ -51,6 +51,32 @@ const UNIT = {
   // triangular prism (base 1 wide at y=0, apex at y=1, 1 deep): fills the gable under pitched roofs
   tri: (() => { const s = new THREE.Shape(); s.moveTo(-0.5, 0); s.lineTo(0.5, 0); s.lineTo(0, 1); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); g.translate(0, 0, -0.5); g.deleteAttribute('uv'); return g; })(),
 };
+// Expansion 8.1 · soft primitives for characters & monsters (buildings and blades keep crisp shapes):
+// dense spheres, rounded boxes, bevelled cylinders, tapered limbs and a sculpted torso.
+function roundedBox(r, seg) {
+  const g = new THREE.BoxGeometry(1, 1, 1, seg, seg, seg), p = g.attributes.position, nrm = g.attributes.normal, v = new THREE.Vector3(), c = new THREE.Vector3(), h = 0.5 - r;
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i); c.set(clamp(v.x, -h, h), clamp(v.y, -h, h), clamp(v.z, -h, h));
+    const d = v.sub(c); if (d.lengthSq() < 1e-12) continue;
+    d.setLength(r); nrm.setXYZ(i, d.x / r, d.y / r, d.z / r); p.setXYZ(i, c.x + d.x, c.y + d.y, c.z + d.z);
+  }
+  return g;
+}
+const lathe = (pts, segs) => { const g = new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), segs); g.computeVertexNormals(); return g; };
+const arc = (cx, cy, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
+const LS = [12, 16, 20, 26][MD];
+const SOFT = {
+  ...UNIT,
+  sphere: new THREE.SphereGeometry(1, [16, 20, 26, 32][MD], [12, 14, 18, 22][MD]),
+  sphereLo: new THREE.SphereGeometry(1, [10, 12, 14, 16][MD], [8, 9, 10, 12][MD]),
+  box: roundedBox(0.2, [3, 4, 5, 6][MD]),
+  cyl: lathe([[0, -0.5], ...arc(0.84, -0.34, 0.16, -Math.PI / 2, 0, 3), ...arc(0.84, 0.34, 0.16, 0, Math.PI / 2, 3), [0, 0.5]], LS),
+  cone: new THREE.ConeGeometry(1, 1, [12, 14, 16, 20][MD]),
+  // tapered limb: wide at the top joint, narrower at the bottom, rounded ends
+  limb: lathe([[0, -0.5], [0.42, -0.49], [0.66, -0.45], [0.8, -0.36], [0.86, -0.2], [0.92, 0.05], [0.98, 0.28], [0.94, 0.4], [0.72, 0.48], [0, 0.5]], LS),
+  // torso: hips → narrow waist → chest → rounded shoulders
+  torso: lathe([[0, -0.5], [0.6, -0.49], [0.86, -0.4], [0.88, -0.22], [0.78, -0.04], [0.86, 0.16], [0.98, 0.32], [0.95, 0.42], [0.68, 0.49], [0, 0.5]], LS),
+};
 const PLACEHOLDER = new THREE.MeshBasicMaterial();
 const _c = new THREE.Color();
 const _up = new THREE.Vector3(0, 1, 0);
@@ -191,21 +217,21 @@ function buildHair(head, style, color, rng) {
     for (let i = 0; i < n; i++) {
       const a = (i / (n - 1) - 0.5) * 1.7;
       const x = Math.sin(a) * 0.175, z = Math.cos(a) * 0.165;
-      if (blunt) part(head, UNIT.box, color, x, cy + 0.17, z, 0.075, 0.12, 0.05, { ry: a });
-      else spike(head, UNIT.cone, color, new THREE.Vector3(x, cy + 0.25, z * 0.9), new THREE.Vector3(Math.sin(a) * 0.3, -1, 0.35), len + (i % 2) * 0.04, 0.055);
+      if (blunt) part(head, SOFT.box, color, x, cy + 0.17, z, 0.075, 0.12, 0.05, { ry: a });
+      else spike(head, SOFT.cone, color, new THREE.Vector3(x, cy + 0.25, z * 0.9), new THREE.Vector3(Math.sin(a) * 0.3, -1, 0.35), len + (i % 2) * 0.04, 0.055);
     }
   };
   const sideLocks = (len = 0.25, blunt = false) => {
     for (const s of [-1, 1]) {
-      if (blunt) part(head, UNIT.box, color, s * 0.17, cy - 0.06, 0.07, 0.05, len, 0.08);
-      else part(head, UNIT.sphere, color, s * 0.175, cy - 0.04, 0.05, 0.05, len, 0.075);
+      if (blunt) part(head, SOFT.box, color, s * 0.17, cy - 0.06, 0.07, 0.05, len, 0.08);
+      else part(head, SOFT.sphere, color, s * 0.175, cy - 0.04, 0.05, 0.05, len, 0.075);
     }
   };
   switch (style) {
     case 'spiky': {
       cap(); bangs(5, 0.16);
       const dirs = [[0, 1, -0.2], [0.5, 0.9, -0.3], [-0.5, 0.9, -0.3], [0.2, 0.6, -0.9], [-0.2, 0.6, -0.9], [0.8, 0.4, -0.6], [-0.8, 0.4, -0.6], [0, 0.2, -1], [0.4, 1, 0.3], [-0.4, 1, 0.3]];
-      for (const d of dirs) spike(head, UNIT.cone, color, hc.clone().add(new THREE.Vector3(d[0], d[1], d[2]).normalize().multiplyScalar(0.15)), new THREE.Vector3(...d), 0.24 + rng() * 0.08, 0.075);
+      for (const d of dirs) spike(head, SOFT.cone, color, hc.clone().add(new THREE.Vector3(d[0], d[1], d[2]).normalize().multiplyScalar(0.15)), new THREE.Vector3(...d), 0.24 + rng() * 0.08, 0.075);
       break;
     }
     case 'wild': {
@@ -213,19 +239,19 @@ function buildHair(head, style, color, rng) {
       for (let i = 0; i < 16; i++) {
         const a = rng() * TAU, e = rng() * 1.1 - 0.15;
         const d = new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e) + 0.25, -Math.abs(Math.sin(a)) * Math.cos(e) - 0.2);
-        spike(head, UNIT.cone, color, hc.clone().addScaledVector(d.clone().normalize(), 0.14), d, 0.3 + rng() * 0.15, 0.085);
+        spike(head, SOFT.cone, color, hc.clone().addScaledVector(d.clone().normalize(), 0.14), d, 0.3 + rng() * 0.15, 0.085);
       }
-      part(head, UNIT.sphere, color, 0, cy - 0.25, -0.13, 0.21, 0.35, 0.12);
+      part(head, SOFT.sphere, color, 0, cy - 0.25, -0.13, 0.21, 0.35, 0.12);
       break;
     }
     case 'long': {
       cap(); bangs(5, 0.15); sideLocks(0.28);
-      part(head, UNIT.sphere, color, 0, cy - 0.28, -0.12, 0.22, 0.45, 0.1);
+      part(head, SOFT.sphere, color, 0, cy - 0.28, -0.12, 0.22, 0.45, 0.1);
       break;
     }
     case 'hime': {
       cap(); bangs(7, 0.12, true); sideLocks(0.22, true);
-      part(head, UNIT.box, color, 0, cy - 0.3, -0.13, 0.42, 0.9, 0.08);
+      part(head, SOFT.box, color, 0, cy - 0.3, -0.13, 0.42, 0.9, 0.08);
       break;
     }
     case 'ponytail': {
@@ -242,8 +268,8 @@ function buildHair(head, style, color, rng) {
     }
     case 'bob': {
       cap(); bangs(7, 0.11, true);
-      part(head, UNIT.sphere, color, 0, cy - 0.04, -0.07, 0.225, 0.2, 0.17);
-      for (const s of [-1, 1]) part(head, UNIT.sphere, color, s * 0.16, cy - 0.05, 0.03, 0.075, 0.15, 0.13);
+      part(head, SOFT.sphere, color, 0, cy - 0.04, -0.07, 0.225, 0.2, 0.17);
+      for (const s of [-1, 1]) part(head, SOFT.sphere, color, s * 0.16, cy - 0.05, 0.03, 0.075, 0.15, 0.13);
       break;
     }
     case 'mohawk': {
@@ -297,10 +323,10 @@ function buildHorns(head, type) {
       }
       break;
     case 'unicorn':
-      spike(head, UNIT.cone, 0xfff0c0, new THREE.Vector3(0, cy + 0.17, 0.12), new THREE.Vector3(0, 1, 0.55), 0.32, 0.035, { glow: true, boost: 1.4 });
+      spike(head, SOFT.cone, 0xfff0c0, new THREE.Vector3(0, cy + 0.17, 0.12), new THREE.Vector3(0, 1, 0.55), 0.32, 0.035, { glow: true, boost: 1.4 });
       break;
     case 'oni':
-      for (const s of [-1, 1]) spike(head, UNIT.cone, 0xd83030, new THREE.Vector3(s * 0.07, cy + 0.17, 0.1), new THREE.Vector3(s * 0.25, 1, 0.2), 0.13, 0.035);
+      for (const s of [-1, 1]) spike(head, SOFT.cone, 0xd83030, new THREE.Vector3(s * 0.07, cy + 0.17, 0.1), new THREE.Vector3(s * 0.25, 1, 0.2), 0.13, 0.035);
       break;
     default: break;
   }
@@ -309,8 +335,8 @@ function buildEars(head, type, skin, hairColor) {
   const cy = 0.2;
   for (const s of [-1, 1]) {
     switch (type) {
-      case 'elf': spike(head, UNIT.cone, skin, new THREE.Vector3(s * 0.185, cy + 0.0, -0.01), new THREE.Vector3(s, 0.5, -0.25), 0.24, 0.035, { flat: 0.45 }); break;
-      case 'pointed': spike(head, UNIT.cone, skin, new THREE.Vector3(s * 0.185, cy + 0.0, -0.01), new THREE.Vector3(s, 0.25, -0.2), 0.12, 0.035, { flat: 0.5 }); break;
+      case 'elf': spike(head, SOFT.cone, skin, new THREE.Vector3(s * 0.185, cy + 0.0, -0.01), new THREE.Vector3(s, 0.5, -0.25), 0.24, 0.035, { flat: 0.45 }); break;
+      case 'pointed': spike(head, SOFT.cone, skin, new THREE.Vector3(s * 0.185, cy + 0.0, -0.01), new THREE.Vector3(s, 0.25, -0.2), 0.12, 0.035, { flat: 0.5 }); break;
       case 'fin':
         for (let i = 0; i < 3; i++) spike(head, UNIT.cone4, 0x88c0b0, new THREE.Vector3(s * 0.18, cy + 0.04 - i * 0.05, -0.02), new THREE.Vector3(s * 0.6, 0.2 - i * 0.2, -1), 0.14 - i * 0.03, 0.035, { flat: 0.3 });
         break;
@@ -318,7 +344,7 @@ function buildEars(head, type, skin, hairColor) {
         spike(head, UNIT.cone4, hairColor, new THREE.Vector3(s * 0.11, cy + 0.17, -0.02), new THREE.Vector3(s * 0.35, 1, -0.1), 0.17, 0.075, { flat: 0.45, ry: Math.PI / 4 });
         spike(head, UNIT.cone4, 0xffb0c0, new THREE.Vector3(s * 0.11, cy + 0.18, 0.0), new THREE.Vector3(s * 0.35, 1, -0.1), 0.12, 0.045, { flat: 0.3 });
         break;
-      default: part(head, UNIT.sphere, skin, s * 0.2, cy - 0.01, 0, 0.03, 0.055, 0.04);
+      default: part(head, SOFT.sphere, skin, s * 0.2, cy - 0.01, 0, 0.03, 0.055, 0.04);
     }
   }
 }
@@ -345,7 +371,7 @@ function buildWings(rig, torso, type, opts) {
     if (type === 'angel' || type === 'fallen') {
       const base = type === 'angel' ? 0xfafaff : 0x241a30;
       const tip = type === 'angel' ? 0xffe8a0 : 0x8a3aff;
-      part(w, UNIT.cyl, base, 0.35, 0.22, -0.05, 0.04, 0.75, 0.04, { rz: -1.15 });
+      part(w, SOFT.cyl, base, 0.35, 0.22, -0.05, 0.04, 0.75, 0.04, { rz: -1.15 });
       for (let row = 0; row < 3; row++) {
         const n = 8 - row * 2;
         for (let k = 0; k < n; k++) {
@@ -354,7 +380,7 @@ function buildWings(rig, torso, type, opts) {
           const len = (0.42 + f * 0.5) * (1 - row * 0.28);
           const dir = new THREE.Vector3(0.25 + f * 0.9, -1 + f * 0.25, -0.15);
           const col = row === 0 && k > n - 4 ? tip : base;
-          spike(w, UNIT.sphereLo, col, from, dir, len, 0.06 - row * 0.008, { flat: 0.25 });
+          spike(w, SOFT.sphereLo, col, from, dir, len, 0.06 - row * 0.008, { flat: 0.25 });
           if (row === 0 && type === 'fallen' && k % 2 === 0) spike(w, UNIT.cone4, tip, from.clone().add(dir.clone().normalize().multiplyScalar(len * 0.95)), dir, 0.08, 0.02, { glow: true, boost: 1.6 });
         }
       }
@@ -367,14 +393,14 @@ function buildWings(rig, torso, type, opts) {
       m.scale.set(sc, sc, 1); m.position.set(0.05, 0.05, -0.06);
       w.add(m);
       const pts = [[0.35, 0.45], [1.0, 0.62], [0.95, 0.0], [0.68, -0.32], [0.38, -0.45]];
-      spike(w, UNIT.cyl, bone, new THREE.Vector3(0.05, 0.05, -0.05), new THREE.Vector3(0.35, 0.45, 0), 0.57 * sc, 0.025);
+      spike(w, SOFT.cyl, bone, new THREE.Vector3(0.05, 0.05, -0.05), new THREE.Vector3(0.35, 0.45, 0), 0.57 * sc, 0.025);
       const elbow = new THREE.Vector3(0.05 + 0.35 * sc, 0.05 + 0.45 * sc, -0.05);
       for (let i = 1; i < pts.length; i++) {
         const tip = new THREE.Vector3(0.05 + pts[i][0] * sc, 0.05 + pts[i][1] * sc, -0.05);
         const d = tip.clone().sub(elbow);
-        spike(w, UNIT.cyl, bone, elbow, d, d.length(), 0.014);
+        spike(w, SOFT.cyl, bone, elbow, d, d.length(), 0.014);
       }
-      spike(w, UNIT.cone, 0xe8e0d0, new THREE.Vector3(0.05 + sc, 0.05 + 0.62 * sc, -0.05), new THREE.Vector3(0.5, 1, 0), 0.12, 0.022);
+      spike(w, SOFT.cone, 0xe8e0d0, new THREE.Vector3(0.05 + sc, 0.05 + 0.62 * sc, -0.05), new THREE.Vector3(0.5, 1, 0), 0.12, 0.022);
     } else if (type === 'fairy') {
       const mat = new THREE.MeshBasicMaterial({ color: opts.fairyColor || 0x9af0ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
       for (const [x, y, sx, sy, rz] of [[0.42, 0.25, 0.42, 0.22, 0.5], [0.3, -0.2, 0.28, 0.14, -0.5]]) {
@@ -398,16 +424,16 @@ function buildTail(rig, hips, type, color, hairColor) {
   for (let i = 0; i < segs; i++) {
     const f = i / segs;
     let len = 0.16;
-    if (type === 'demon') { part(parent, UNIT.cyl, 0x2a1020, 0, 0, -len / 2, 0.022, len, 0.022, { rx: Math.PI / 2 }); }
+    if (type === 'demon') { part(parent, SOFT.cyl, 0x2a1020, 0, 0, -len / 2, 0.022, len, 0.022, { rx: Math.PI / 2 }); }
     else if (type === 'dragon') {
       len = 0.2;
       const rr = lerp(0.085, 0.025, f);
-      part(parent, UNIT.cyl, color, 0, 0, -len / 2, rr, len, rr, { rx: Math.PI / 2 });
+      part(parent, SOFT.cyl, color, 0, 0, -len / 2, rr, len, rr, { rx: Math.PI / 2 });
       spike(parent, UNIT.cone4, 0xe8dcc0, new THREE.Vector3(0, rr * 0.8, -len / 2), new THREE.Vector3(0, 1, -0.6), 0.07, 0.025, { flat: 0.4 });
     } else if (type === 'beast') {
       len = 0.13;
       const rr = Math.sin((f * 0.85 + 0.15) * Math.PI) * 0.1 + 0.03;
-      part(parent, UNIT.sphere, i === segs - 1 ? 0xffffff : hairColor, 0, 0, -len / 2, rr, rr, len * 0.8);
+      part(parent, SOFT.sphere, i === segs - 1 ? 0xffffff : hairColor, 0, 0, -len / 2, rr, rr, len * 0.8);
     }
     const nx = joint(rig, 'tail' + (i + 1), parent, 0, 0, -len);
     nx.rotation.x = type === 'beast' ? 0.32 : 0.2;
@@ -415,7 +441,7 @@ function buildTail(rig, hips, type, color, hairColor) {
     parent = nx;
   }
   if (type === 'demon') spike(parent, UNIT.cone4, 0x2a1020, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1), 0.14, 0.07, { flat: 0.25 });
-  if (type === 'dragon') spike(parent, UNIT.cone, color, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1), 0.15, 0.03);
+  if (type === 'dragon') spike(parent, SOFT.cone, color, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1), 0.15, 0.03);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -427,53 +453,53 @@ function buildArmor(rig, a) {
   const A = a.armorColor, T = a.trimColor, dark = shade(A, 0.45), cloth = a.clothColor;
   const bulk = a.bulk;
   const shoulders = (fn) => { for (const [sh, s] of [[shoulderL, 1], [shoulderR, -1]]) fn(sh, s); };
-  const greaves = (col, trim) => { for (const k of [kneeL, kneeR]) { part(k, UNIT.cyl, col, 0, -0.22, 0.01, 0.082, 0.34, 0.085); part(k, UNIT.sphere, trim, 0, 0, 0.05, 0.06, 0.06, 0.05); } };
-  const gaunt = (col) => { for (const e of [elbowL, elbowR]) part(e, UNIT.cyl, col, 0, -0.16, 0, 0.062, 0.18, 0.062); };
-  const belt = (col, buckle) => { part(hips, UNIT.cyl, col, 0, 0.04, 0, 0.19 * bulk, 0.06, 0.13); part(hips, UNIT.box, buckle, 0, 0.04, 0.13, 0.07, 0.06, 0.02); };
+  const greaves = (col, trim) => { for (const k of [kneeL, kneeR]) { part(k, SOFT.cyl, col, 0, -0.22, 0.01, 0.082, 0.34, 0.085); part(k, SOFT.sphere, trim, 0, 0, 0.05, 0.06, 0.06, 0.05); } };
+  const gaunt = (col) => { for (const e of [elbowL, elbowR]) part(e, SOFT.cyl, col, 0, -0.16, 0, 0.062, 0.18, 0.062); };
+  const belt = (col, buckle) => { part(hips, SOFT.cyl, col, 0, 0.04, 0, 0.19 * bulk, 0.06, 0.13); part(hips, SOFT.box, buckle, 0, 0.04, 0.13, 0.07, 0.06, 0.02); };
   switch (a.armor) {
     case 'knight':
-      part(torso, UNIT.sphere, A, 0, 0.33, 0.02, 0.24 * bulk, 0.26, 0.17);
-      part(torso, UNIT.box, T, 0, 0.36, 0.17, 0.035, 0.22, 0.02);
-      part(torso, UNIT.box, T, 0, 0.4, 0.165, 0.16, 0.03, 0.02);
-      shoulders((sh, s) => { part(sh, UNIT.sphere, A, s * 0.03, 0.02, 0, 0.12, 0.09, 0.12); part(sh, UNIT.sphere, T, s * 0.04, -0.03, 0, 0.125, 0.03, 0.125); });
-      for (let i = 0; i < 5; i++) { const ang = (i / 4 - 0.5) * 2.4; part(hips, UNIT.box, i % 2 ? A : dark, Math.sin(ang) * 0.17, -0.09, Math.cos(ang) * 0.12, 0.11, 0.18, 0.03, { ry: ang, rx: 0.12 }); }
+      part(torso, SOFT.sphere, A, 0, 0.33, 0.02, 0.24 * bulk, 0.26, 0.17);
+      part(torso, SOFT.box, T, 0, 0.36, 0.17, 0.035, 0.22, 0.02);
+      part(torso, SOFT.box, T, 0, 0.4, 0.165, 0.16, 0.03, 0.02);
+      shoulders((sh, s) => { part(sh, SOFT.sphere, A, s * 0.03, 0.02, 0, 0.12, 0.09, 0.12); part(sh, SOFT.sphere, T, s * 0.04, -0.03, 0, 0.125, 0.03, 0.125); });
+      for (let i = 0; i < 5; i++) { const ang = (i / 4 - 0.5) * 2.4; part(hips, SOFT.box, i % 2 ? A : dark, Math.sin(ang) * 0.17, -0.09, Math.cos(ang) * 0.12, 0.11, 0.18, 0.03, { ry: ang, rx: 0.12 }); }
       belt(dark, T); greaves(A, T); gaunt(A);
       break;
     case 'samurai':
-      part(torso, UNIT.sphere, A, 0, 0.33, 0.01, 0.23 * bulk, 0.25, 0.16);
-      for (let i = 0; i < 4; i++) part(torso, UNIT.cyl, i % 2 ? T : dark, 0, 0.18 + i * 0.07, 0.0, 0.215 * bulk, 0.025, 0.165);
-      shoulders((sh, s) => { for (let i = 0; i < 3; i++) part(sh, UNIT.box, i % 2 ? T : A, s * 0.08, 0.02 - i * 0.07, 0, 0.05, 0.07, 0.2, { rz: s * 0.35 }); });
-      for (let i = 0; i < 7; i++) { const ang = (i / 6 - 0.5) * 3.6; for (let r = 0; r < 2; r++) part(hips, UNIT.box, r ? T : A, Math.sin(ang) * 0.18, -0.06 - r * 0.12, Math.cos(ang) * 0.13, 0.1, 0.12, 0.025, { ry: ang, rx: 0.2 }); }
+      part(torso, SOFT.sphere, A, 0, 0.33, 0.01, 0.23 * bulk, 0.25, 0.16);
+      for (let i = 0; i < 4; i++) part(torso, SOFT.cyl, i % 2 ? T : dark, 0, 0.18 + i * 0.07, 0.0, 0.215 * bulk, 0.025, 0.165);
+      shoulders((sh, s) => { for (let i = 0; i < 3; i++) part(sh, SOFT.box, i % 2 ? T : A, s * 0.08, 0.02 - i * 0.07, 0, 0.05, 0.07, 0.2, { rz: s * 0.35 }); });
+      for (let i = 0; i < 7; i++) { const ang = (i / 6 - 0.5) * 3.6; for (let r = 0; r < 2; r++) part(hips, SOFT.box, r ? T : A, Math.sin(ang) * 0.18, -0.06 - r * 0.12, Math.cos(ang) * 0.13, 0.1, 0.12, 0.025, { ry: ang, rx: 0.2 }); }
       belt(T, dark); greaves(dark, T);
       break;
     case 'darklord':
-      part(torso, UNIT.sphere, A, 0, 0.33, 0.02, 0.25 * bulk, 0.27, 0.18);
+      part(torso, SOFT.sphere, A, 0, 0.33, 0.02, 0.25 * bulk, 0.27, 0.18);
       part(torso, UNIT.oct, T, 0, 0.36, 0.17, 0.05, 0.07, 0.03, { glow: true, boost: 1.5 });
-      part(torso, UNIT.cyl, A, 0, 0.56, -0.02, 0.14, 0.12, 0.13);
+      part(torso, SOFT.cyl, A, 0, 0.56, -0.02, 0.14, 0.12, 0.13);
       for (let i = 0; i < 3; i++) spike(torso, UNIT.cone4, dark, new THREE.Vector3((i - 1) * 0.07, 0.6, -0.08), new THREE.Vector3((i - 1) * 0.3, 1, -0.4), 0.18, 0.03);
       shoulders((sh, s) => {
-        part(sh, UNIT.sphere, A, s * 0.03, 0.03, 0, 0.13, 0.1, 0.13);
-        for (let i = 0; i < 3; i++) spike(sh, UNIT.cone, dark, new THREE.Vector3(s * 0.05, 0.08, (i - 1) * 0.06), new THREE.Vector3(s * 0.6, 1, (i - 1) * 0.3), 0.22 - Math.abs(i - 1) * 0.06, 0.035);
+        part(sh, SOFT.sphere, A, s * 0.03, 0.03, 0, 0.13, 0.1, 0.13);
+        for (let i = 0; i < 3; i++) spike(sh, SOFT.cone, dark, new THREE.Vector3(s * 0.05, 0.08, (i - 1) * 0.06), new THREE.Vector3(s * 0.6, 1, (i - 1) * 0.3), 0.22 - Math.abs(i - 1) * 0.06, 0.035);
       });
-      for (let i = 0; i < 6; i++) { const ang = (i / 5 - 0.5) * 3.2; part(hips, UNIT.box, A, Math.sin(ang) * 0.17, -0.14, Math.cos(ang) * 0.12, 0.11, 0.3, 0.025, { ry: ang, rx: 0.08 }); }
+      for (let i = 0; i < 6; i++) { const ang = (i / 5 - 0.5) * 3.2; part(hips, SOFT.box, A, Math.sin(ang) * 0.17, -0.14, Math.cos(ang) * 0.12, 0.11, 0.3, 0.025, { ry: ang, rx: 0.08 }); }
       belt(dark, T); greaves(A, T); gaunt(A);
-      for (const e of [elbowL, elbowR]) spike(e, UNIT.cone, T, new THREE.Vector3(0, -0.08, -0.05), new THREE.Vector3(0, 0.4, -1), 0.1, 0.02, { glow: true });
+      for (const e of [elbowL, elbowR]) spike(e, SOFT.cone, T, new THREE.Vector3(0, -0.08, -0.05), new THREE.Vector3(0, 0.4, -1), 0.1, 0.02, { glow: true });
       break;
     case 'holy':
-      part(torso, UNIT.sphere, 0xf4f0ff, 0, 0.33, 0.02, 0.24 * bulk, 0.26, 0.17);
+      part(torso, SOFT.sphere, 0xf4f0ff, 0, 0.33, 0.02, 0.24 * bulk, 0.26, 0.17);
       part(torso, UNIT.oct, T, 0, 0.37, 0.17, 0.07, 0.07, 0.02, { glow: true, boost: 1.3 });
-      part(torso, UNIT.box, T, 0, 0.36, 0.165, 0.18, 0.025, 0.02);
+      part(torso, SOFT.box, T, 0, 0.36, 0.165, 0.18, 0.025, 0.02);
       shoulders((sh, s) => {
-        part(sh, UNIT.sphere, 0xf4f0ff, s * 0.03, 0.02, 0, 0.12, 0.09, 0.12);
-        for (let i = 0; i < 3; i++) spike(sh, UNIT.sphereLo, T, new THREE.Vector3(s * 0.05, 0.04, -0.02 - i * 0.02), new THREE.Vector3(s * 0.8, 0.9 - i * 0.4, -0.3), 0.22 - i * 0.04, 0.04, { flat: 0.3 });
+        part(sh, SOFT.sphere, 0xf4f0ff, s * 0.03, 0.02, 0, 0.12, 0.09, 0.12);
+        for (let i = 0; i < 3; i++) spike(sh, SOFT.sphereLo, T, new THREE.Vector3(s * 0.05, 0.04, -0.02 - i * 0.02), new THREE.Vector3(s * 0.8, 0.9 - i * 0.4, -0.3), 0.22 - i * 0.04, 0.04, { flat: 0.3 });
       });
-      part(hips, UNIT.cyl, A, 0, -0.2, 0, 0.2 * bulk, 0.36, 0.16, {});
+      part(hips, SOFT.cyl, A, 0, -0.2, 0, 0.2 * bulk, 0.36, 0.16, {});
       belt(T, 0xffffff); greaves(0xf4f0ff, T); gaunt(0xf4f0ff);
       break;
     case 'robe':
-      part(torso, UNIT.sphere, A, 0, 0.32, 0.0, 0.22 * bulk, 0.27, 0.16);
-      part(torso, UNIT.box, T, 0, 0.32, 0.155, 0.04, 0.4, 0.02);
-      part(torso, UNIT.cyl, T, 0, 0.53, 0, 0.17, 0.06, 0.14);
+      part(torso, SOFT.sphere, A, 0, 0.32, 0.0, 0.22 * bulk, 0.27, 0.16);
+      part(torso, SOFT.box, T, 0, 0.32, 0.155, 0.04, 0.4, 0.02);
+      part(torso, SOFT.cyl, T, 0, 0.53, 0, 0.17, 0.06, 0.14);
       part(hips, new THREE.CylinderGeometry(0.2, 0.34, 0.85, 12), A, 0, -0.38, 0, bulk, 1, 0.9);
       part(hips, new THREE.CylinderGeometry(0.341, 0.345, 0.05, 12), T, 0, -0.79, 0, bulk, 1, 0.9);
       for (const e of [elbowL, elbowR]) part(e, new THREE.CylinderGeometry(0.11, 0.06, 0.24, 8), A, 0, -0.14, 0);
@@ -481,33 +507,33 @@ function buildArmor(rig, a) {
       belt(T, 0xffffff);
       break;
     case 'ninja':
-      part(torso, UNIT.sphere, dark, 0, 0.32, 0, 0.21 * bulk, 0.25, 0.15);
-      part(torso, UNIT.box, A, 0, 0.3, 0.0, 0.44 * bulk, 0.08, 0.31, { rz: 0.6 });
-      part(head, UNIT.sphere, dark, 0, 0.1, 0.04, 0.19, 0.1, 0.18);
-      part(torso, UNIT.cyl, A, 0, 0.56, 0, 0.12, 0.07, 0.12);
+      part(torso, SOFT.sphere, dark, 0, 0.32, 0, 0.21 * bulk, 0.25, 0.15);
+      part(torso, SOFT.box, A, 0, 0.3, 0.0, 0.44 * bulk, 0.08, 0.31, { rz: 0.6 });
+      part(head, SOFT.sphere, dark, 0, 0.1, 0.04, 0.19, 0.1, 0.18);
+      part(torso, SOFT.cyl, A, 0, 0.56, 0, 0.12, 0.07, 0.12);
       rig.scarf = true;
-      for (const e of [elbowL, elbowR]) for (let i = 0; i < 3; i++) part(e, UNIT.cyl, 0xd8d0c0, 0, -0.08 - i * 0.06, 0, 0.058, 0.03, 0.058);
+      for (const e of [elbowL, elbowR]) for (let i = 0; i < 3; i++) part(e, SOFT.cyl, 0xd8d0c0, 0, -0.08 - i * 0.06, 0, 0.058, 0.03, 0.058);
       belt(A, T);
-      for (const k of [kneeL, kneeR]) for (let i = 0; i < 3; i++) part(k, UNIT.cyl, 0xd8d0c0, 0, -0.1 - i * 0.08, 0, 0.074, 0.03, 0.074);
+      for (const k of [kneeL, kneeR]) for (let i = 0; i < 3; i++) part(k, SOFT.cyl, 0xd8d0c0, 0, -0.1 - i * 0.08, 0, 0.074, 0.03, 0.074);
       break;
     case 'leather':
-      part(torso, UNIT.sphere, A, 0, 0.32, 0.01, 0.22 * bulk, 0.25, 0.155);
-      part(torso, UNIT.box, dark, 0.02, 0.33, 0.0, 0.045, 0.55, 0.33, { rz: -0.7 });
-      shoulders((sh, s) => part(sh, UNIT.sphere, dark, s * 0.02, 0.02, 0, 0.09, 0.06, 0.09));
+      part(torso, SOFT.sphere, A, 0, 0.32, 0.01, 0.22 * bulk, 0.25, 0.155);
+      part(torso, SOFT.box, dark, 0.02, 0.33, 0.0, 0.045, 0.55, 0.33, { rz: -0.7 });
+      shoulders((sh, s) => part(sh, SOFT.sphere, dark, s * 0.02, 0.02, 0, 0.09, 0.06, 0.09));
       belt(dark, T);
-      part(hips, UNIT.box, dark, 0.15, -0.06, 0.05, 0.06, 0.1, 0.08);
-      for (const e of [elbowL, elbowR]) part(e, UNIT.cyl, dark, 0, -0.16, 0, 0.06, 0.15, 0.06);
+      part(hips, SOFT.box, dark, 0.15, -0.06, 0.05, 0.06, 0.1, 0.08);
+      for (const e of [elbowL, elbowR]) part(e, SOFT.cyl, dark, 0, -0.16, 0, 0.06, 0.15, 0.06);
       greaves(dark, T);
       break;
     case 'casual':
     default:
-      part(torso, UNIT.sphere, A, 0, 0.32, 0, 0.21 * bulk, 0.25, 0.15);
-      part(torso, UNIT.cyl, T, 0, 0.54, 0, 0.11, 0.05, 0.1);
+      part(torso, SOFT.sphere, A, 0, 0.32, 0, 0.21 * bulk, 0.25, 0.15);
+      part(torso, SOFT.cyl, T, 0, 0.54, 0, 0.11, 0.05, 0.1);
       belt(dark, T);
       break;
   }
   // Boots for everyone
-  for (const k of [kneeL, kneeR]) part(k, UNIT.box, a.bootColor, 0, -0.44, 0.04, 0.12, 0.09, 0.22);
+  for (const k of [kneeL, kneeR]) part(k, SOFT.box, a.bootColor, 0, -0.44, 0.04, 0.12, 0.09, 0.22);
   void legL; void legR; void cloth;
 }
 
@@ -661,46 +687,46 @@ export function buildCharacter(app = {}) {
   const kneeR = joint(rig, 'kneeR', legR, 0, -0.44, 0);
 
   // Base body
-  part(hips, UNIT.sphere, cloth, 0, 0, 0, 0.18 * bulk, 0.12, 0.13);
-  part(torso, UNIT.cyl, cloth, 0, 0.14, 0, 0.15 * bulk, 0.24, 0.11);
-  part(torso, UNIT.sphere, cloth, 0, 0.33, 0, 0.2 * bulk, 0.24, 0.14);
-  part(torso, UNIT.cyl, skin, 0, 0.56, 0, 0.05, 0.1, 0.05);
+  part(hips, SOFT.sphere, cloth, 0, 0, 0, 0.18 * bulk, 0.12, 0.13);
+  part(torso, SOFT.torso, cloth, 0, 0.16, 0, 0.17 * bulk, 0.3, 0.125);
+  part(torso, SOFT.sphere, cloth, 0, 0.33, 0, 0.2 * bulk, 0.24, 0.14);
+  part(torso, SOFT.cyl, skin, 0, 0.56, 0, 0.05, 0.1, 0.05);
   // Head (anime proportions: large cranium, small pointed chin)
-  part(head, UNIT.sphere, skin, 0, 0.2, 0, 0.2, 0.215, 0.2);
+  part(head, SOFT.sphere, skin, 0, 0.2, 0, 0.2, 0.215, 0.2);
   const FACE = { oval: [1, 1, 1], round: [1.12, 0.92, 1.05], sharp: [0.86, 1.08, 1.05], square: [1.1, 1.0, 0.98], soft: [1.04, 0.96, 1] }[a.face] || [1, 1, 1];
-  part(head, UNIT.sphere, skin, 0, 0.1, 0.03, 0.14 * FACE[0], 0.12 * FACE[1], 0.15 * FACE[2]);
+  part(head, SOFT.sphere, skin, 0, 0.1, 0.03, 0.14 * FACE[0], 0.12 * FACE[1], 0.15 * FACE[2]);
   // Eyes: glowing iris + highlight, brows, mouth
   const EYE = { round: [1, 1, 0], sharp: [1.12, 0.72, 0.18], sleepy: [1.05, 0.6, -0.05], big: [1.15, 1.25, 0], cat: [1.05, 0.85, 0.3] }[a.eyeShape] || [1, 1, 0];
   const glowB = [0.7, 1.5, 2.8][a.eyeGlow ?? 1] ?? 1.5;
   for (const s of [-1, 1]) {
     const ec = s < 0 ? (a.eyeR || a.eyeColor) : (a.eyeL || a.eyeColor);
-    part(head, UNIT.sphere, 0xffffff, s * 0.075, 0.19, 0.172, 0.05 * EYE[0], 0.058 * EYE[1], 0.02, { glow: true, rz: s * EYE[2] });
-    part(head, UNIT.sphere, ec, s * 0.075, 0.187, 0.182, 0.038 * EYE[0], 0.05 * EYE[1], 0.015, { glow: true, boost: glowB, rz: s * EYE[2] });
-    part(head, UNIT.sphere, 0x101018, s * 0.075, 0.183, 0.19, 0.016, 0.026, 0.01, { glow: true });
-    part(head, UNIT.sphere, 0xffffff, s * 0.075 + 0.012, 0.205, 0.195, 0.009, 0.009, 0.006, { glow: true, boost: 2 });
-    part(head, UNIT.box, hair, s * 0.078, 0.255, 0.18, 0.065, 0.012, 0.02, { rz: s * -0.15 });
+    part(head, SOFT.sphere, 0xffffff, s * 0.075, 0.19, 0.172, 0.05 * EYE[0], 0.058 * EYE[1], 0.02, { glow: true, rz: s * EYE[2] });
+    part(head, SOFT.sphere, ec, s * 0.075, 0.187, 0.182, 0.038 * EYE[0], 0.05 * EYE[1], 0.015, { glow: true, boost: glowB, rz: s * EYE[2] });
+    part(head, SOFT.sphere, 0x101018, s * 0.075, 0.183, 0.19, 0.016, 0.026, 0.01, { glow: true });
+    part(head, SOFT.sphere, 0xffffff, s * 0.075 + 0.012, 0.205, 0.195, 0.009, 0.009, 0.006, { glow: true, boost: 2 });
+    part(head, SOFT.box, hair, s * 0.078, 0.255, 0.18, 0.065, 0.012, 0.02, { rz: s * -0.15 });
   }
-  part(head, UNIT.box, 0x6a2a2a, 0, 0.085, 0.165, 0.035, 0.008, 0.01);
+  part(head, SOFT.box, 0x6a2a2a, 0, 0.085, 0.165, 0.035, 0.008, 0.01);
   // Arms
   for (const [sh, el, hd] of [[shoulderL, elbowL, handL], [shoulderR, elbowR, handR]]) {
-    part(sh, UNIT.sphere, cloth, 0, 0, 0, 0.07, 0.07, 0.07);
-    part(sh, UNIT.cyl, a.armor === 'casual' || a.armor === 'ninja' ? skin : cloth, 0, -0.145, 0, 0.055, 0.29, 0.055);
-    part(el, UNIT.cyl, skin, 0, -0.13, 0, 0.048, 0.27, 0.048);
-    part(hd, UNIT.sphere, skin, 0, -0.03, 0, 0.05, 0.06, 0.035);
+    part(sh, SOFT.sphere, cloth, 0, 0, 0, 0.07, 0.07, 0.07);
+    part(sh, SOFT.limb, a.armor === 'casual' || a.armor === 'ninja' ? skin : cloth, 0, -0.145, 0, 0.06, 0.31, 0.058);
+    part(el, SOFT.limb, skin, 0, -0.13, 0, 0.052, 0.29, 0.05);
+    part(hd, SOFT.sphere, skin, 0, -0.03, 0, 0.05, 0.06, 0.035);
   }
   // Legs
   for (const [lg, kn] of [[legL, kneeL], [legR, kneeR]]) {
-    part(lg, UNIT.cyl, cloth, 0, -0.22, 0, 0.085, 0.44, 0.085);
-    part(kn, UNIT.cyl, cloth, 0, -0.21, 0, 0.068, 0.42, 0.068);
+    part(lg, SOFT.limb, cloth, 0, -0.22, 0, 0.095, 0.47, 0.092);
+    part(kn, SOFT.limb, cloth, 0, -0.21, 0, 0.075, 0.45, 0.072);
   }
 
   buildArmor(rig, { ...a, bulk, clothColor: cloth });
   const hairInfo = buildHair(head, a.hairStyle, hair, rng);
   buildEars(head, race.ears, skin, hair);
   if (race.beard || a.beard) {
-    part(head, UNIT.sphere, hair, 0, 0.04, 0.1, 0.17, 0.2, 0.13);
-    spike(head, UNIT.cone, hair, new THREE.Vector3(0, -0.05, 0.13), new THREE.Vector3(0, -1, 0.25), 0.22, 0.12);
-    for (const s2 of [-1, 1]) part(head, UNIT.box, hair, s2 * 0.05, 0.1, 0.19, 0.08, 0.025, 0.03, { rz: s2 * 0.3 });
+    part(head, SOFT.sphere, hair, 0, 0.04, 0.1, 0.17, 0.2, 0.13);
+    spike(head, SOFT.cone, hair, new THREE.Vector3(0, -0.05, 0.13), new THREE.Vector3(0, -1, 0.25), 0.22, 0.12);
+    for (const s2 of [-1, 1]) part(head, SOFT.box, hair, s2 * 0.05, 0.1, 0.19, 0.08, 0.025, 0.03, { rz: s2 * 0.3 });
   }
   buildHorns(head, a.horns);
   if (a.halo) {
@@ -710,8 +736,8 @@ export function buildCharacter(app = {}) {
   }
   if (a.scar !== 'none') {
     const sc = 0x8a3038;
-    if (a.scar === 'eye' || a.scar === 'cross') part(head, UNIT.box, sc, 0.075, 0.2, 0.198, 0.01, 0.14, 0.008, { rz: 0.15 });
-    if (a.scar === 'cheek' || a.scar === 'cross') part(head, UNIT.box, sc, -0.1, 0.12, 0.17, 0.07, 0.01, 0.008, { rz: 0.4, ry: -0.5 });
+    if (a.scar === 'eye' || a.scar === 'cross') part(head, SOFT.box, sc, 0.075, 0.2, 0.198, 0.01, 0.14, 0.008, { rz: 0.15 });
+    if (a.scar === 'cheek' || a.scar === 'cross') part(head, SOFT.box, sc, -0.1, 0.12, 0.17, 0.07, 0.01, 0.008, { rz: 0.4, ry: -0.5 });
   }
   // Hair tails (ponytail / twintails / braid) are joints so they can sway
   rig.hairTails = [];
@@ -720,8 +746,8 @@ export function buildCharacter(app = {}) {
     for (let i = 0; i < t.count; i++) {
       const s = i === 0 ? 1 : -1;
       const j = joint(rig, 'hairTail' + i, head, t.pos[0] * s, t.pos[1], t.pos[2]);
-      if (t.braid) for (let k = 0; k < 7; k++) part(j, UNIT.sphere, hair, 0, -k * 0.1, 0, t.rad * (1 - k * 0.08), 0.065, t.rad * (1 - k * 0.08));
-      else { part(j, UNIT.sphere, hair, 0, -t.len * 0.5, -0.02, t.rad, t.len * 0.55, t.rad * 0.9); part(j, UNIT.sphere, shade(hair, 0.7), 0, 0, 0, 0.04, 0.03, 0.04); }
+      if (t.braid) for (let k = 0; k < 7; k++) part(j, SOFT.sphere, hair, 0, -k * 0.1, 0, t.rad * (1 - k * 0.08), 0.065, t.rad * (1 - k * 0.08));
+      else { part(j, SOFT.sphere, hair, 0, -t.len * 0.5, -0.02, t.rad, t.len * 0.55, t.rad * 0.9); part(j, SOFT.sphere, shade(hair, 0.7), 0, 0, 0, 0.04, 0.03, 0.04); }
       j.rotation.x = t.count === 1 ? -0.3 : 0; j.rotation.z = t.count === 2 ? s * 0.25 : 0;
       rig.hairTails.push(j);
     }
@@ -1004,7 +1030,7 @@ function texturize(root) {
   return root;
 }
 export const MeshKit = {
-  part, spike, bake, UNIT, texturize,
+  part, spike, bake, UNIT, UNIT_SOFT: SOFT, texturize,
   root() { const g = new THREE.Group(); g.userData.joint = true; return g; },
   joint(parent, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); g.userData.joint = true; parent.add(g); return g; },
 };

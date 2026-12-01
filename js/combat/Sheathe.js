@@ -44,7 +44,7 @@ export class Sheathe {
       const U = w.userData;
       if (!U.home) U.home = { parent: w.parent, pos: w.position.clone(), rot: w.rotation.clone() };
       if (this.on) {
-        const M = slots[i] || slots[0], P = rig.joints[M.parent]; if (!P) return;
+        const M = slots[i] || slots[0], P = rig.attach?.[M.parent] || rig.joints[M.parent]; if (!P) return;   // rig.attach: 3D-model bones
         P.add(w); w.position.set(...M.pos); w.rotation.set(...M.rot);
         if (name === 'weaponL' && slots.length < 2) w.visible = false;
       } else { U.home.parent.add(w); w.position.copy(U.home.pos); w.rotation.copy(U.home.rot); w.visible = true; }
