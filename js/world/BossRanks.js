@@ -29,7 +29,7 @@ export const rankByKey = (k) => RANKS[RANK_IDX[k] ?? 0];
 
 // Reference hero measured in-game (Task 6 calibration): swordsman, gear tier min(4, Lv/6) on every slot,
 // evolution tier reached at its level, no artifacts. [Lv, ATK, Max HP, DEF, damage reduction]
-const REF = [[1, 30.1, 196, 31, 0], [5, 38.6, 301, 39, 0], [10, 59.4, 468, 62.1, 0], [20, 135.3, 920, 134.3, 0], [30, 208.9, 1333, 198.7, 0], [50, 374.3, 2542, 264, 0], [80, 597.2, 4109, 333.4, 0], [120, 895.3, 5957, 428.5, 0], [160, 1572.2, 9944, 598.1, 0], [220, 2373.4, 13850, 770.9, 0], [300, 3689, 19492, 1012.5, 0], [400, 6877.4, 32690, 1599, 0.15], [500, 9858, 42920, 2007, 0.15], [650, 20430.6, 80011, 3552, 0.15], [820, 30611.1, 109207, 4631.8, 0.15], [1000, 81781.9, 216039, 8814, 0.15]];
+const REF = [[1, 30.1, 196, 31, 0], [5, 38.6, 301, 39, 0], [10, 59.4, 468, 62.1, 0], [20, 135.3, 920, 134.3, 0], [30, 208.9, 1333, 198.7, 0], [50, 374.3, 2542, 264, 0], [80, 597.2, 4109, 333.4, 0], [120, 895.3, 5957, 428.5, 0], [160, 1572.2, 9944, 598.1, 0], [220, 2373.4, 13850, 770.9, 0], [300, 3689, 19492, 1012.5, 0], [400, 6877.4, 32690, 1599, 0.15], [500, 9858, 42920, 2007, 0.15], [650, 20430.6, 80011, 3552, 0.15], [820, 30611.1, 109207, 4631.8, 0.15], [900, 36108.8, 124186, 5172, 0.15], [999, 43538.4, 143821, 5868.8, 0.15], [1000, 81781.9, 216039, 8814, 0.15]];   // 999 → 1000 = Tier 6 (×3)
 export function refHero(L) {
   L = Math.max(1, Math.min(1000, L));
   let i = 0; while (i < REF.length - 2 && REF[i + 1][0] < L) i++;
@@ -145,7 +145,7 @@ export class BossRanks {
       case 'pounce': {
         this.say(e, 'POUNCE');
         const dir = v.set(tgt.pos.x - e.pos.x, 0, tgt.pos.z - e.pos.z).normalize().clone();
-        for (let k = 1; k <= 6; k++) B.zone(e.pos.clone().addScaledVector(dir, k * 3.2), 2.6, 1.0 + k * 0.05, this.sigDmg(e, R.sig), e, col, { knock: 12 });
+        for (let k = 1; k <= 6; k++) B.zone(e.pos.clone().addScaledVector(dir, k * 3.2), 2.6, 1.0 + k * 0.05, this.sigDmg(e, R.sig * 0.5), e, col, { knock: 12 });   // segments overlap: ~2 hit a standing hero
         this.game.caster.after(1.25, () => { if (e.alive) { e.pos.addScaledVector(dir, 14); e.pos.y = this.game.world.getHeight(e.pos.x, e.pos.z); } });
         break;
       }
@@ -158,7 +158,7 @@ export class BossRanks {
       }
       case 'decree': {
         this.say(e, 'ROYAL DECREE');
-        for (let a = 0; a < 4; a++) { const d = v.set(Math.sin(a * Math.PI / 2 + e.facing), 0, Math.cos(a * Math.PI / 2 + e.facing)).clone(); for (let k = 1; k <= 7; k++) B.zone(e.pos.clone().addScaledVector(d, k * 3.6), 2.8, 1.3 + k * 0.04, this.sigDmg(e, R.sig), e, col, { knock: 10 }); }
+        for (let a = 0; a < 4; a++) { const d = v.set(Math.sin(a * Math.PI / 2 + e.facing), 0, Math.cos(a * Math.PI / 2 + e.facing)).clone(); for (let k = 1; k <= 7; k++) B.zone(e.pos.clone().addScaledVector(d, k * 3.6), 2.8, 1.3 + k * 0.04, this.sigDmg(e, R.sig * 0.5), e, col, { knock: 10 }); }
         break;
       }
       default: break;
