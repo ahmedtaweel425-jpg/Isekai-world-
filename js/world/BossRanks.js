@@ -42,9 +42,11 @@ export function refHero(L) {
   const lg = (x, y) => Math.exp(Math.log(x) + (Math.log(y) - Math.log(x)) * t);
   return { atk: lg(a[1], b[1]), hp: lg(a[2], b[2]), def: a[3] + (b[3] - a[3]) * t, red: a[4] + (b[4] - a[4]) * t };
 }
-// average basic hit ÷ (ATK after the boss's DEF). Task 6.1 calibration (reference hero, Lv 10 → 960, ~150 hits
-// pooled): short samples range 1.3–2.2 (crits, combo finishers) with no trend by level; the pooled mean is ≈ 1.75.
-export const hitK = () => 1.75;
+// average basic hit ÷ (ATK after the boss's DEF), measured in-game for the reference hero (Task 6.1 calibration,
+// ~400 hits pooled from 4 runs): ≈ 1.6 up to Lv 50 (short combos), rising to ≈ 2.15 by Lv 650–820 as combo
+// finishers, crit and skill-weapon scaling grow. Single short samples scatter ±15% (crits).
+const HIT_KS = [[1, 1.6], [50, 1.6], [300, 1.8], [650, 2.1], [820, 2.15], [1000, 2.1]];
+export function hitK(L) { let i = 0; while (i < HIT_KS.length - 2 && HIT_KS[i + 1][0] < L) i++; const a = HIT_KS[i], b = HIT_KS[i + 1], t = Math.max(0, Math.min(1, (L - a[0]) / (b[0] - a[0]))); return a[1] + (b[1] - a[1]) * t; }
 const ENEMY_HIT_K = 1.2;      // average enemy attack multiplier (atk.dmg)
 
 // --------------------------------------------------------------------------------- rank assignment
