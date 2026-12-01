@@ -176,9 +176,9 @@ export class Menu {
   slotRow(inf, i, label, kind) {
     const body = inf ? `${inf.name} Lv.${inf.level}${inf.tier ? ' ✦T' + inf.tier : ''}${inf.kingdom ? ' · ' + inf.kingdom : ''} <span class="muted">${inf.at ? new Date(inf.at).toLocaleString() : ''}</span>` : '<span class="muted">empty</span>';
     const btns = kind === 'slot'
-      ? `<button class="btn small" data-slot-save="${i}">Save</button>${inf ? `<button class="btn small" data-slot-load="${i}">Load</button>` : ''}`
-      : `<button class="btn small" data-legacy-load="${i}">Load…</button><button class="btn small danger" data-legacy-del="${i}">✕</button>`;
-    return `<div class="row" style="flex-wrap:nowrap"><span style="flex:1;font-size:12px">${label}: ${body}</span>${btns}</div>`;
+      ? `<button class="btn small" style="flex:0 0 auto;width:auto" data-slot-save="${i}">Save</button>${inf ? `<button class="btn small" style="flex:0 0 auto;width:auto" data-slot-load="${i}">Load</button>` : ''}`
+      : `<button class="btn small" style="flex:0 0 auto;width:auto" data-legacy-load="${i}">Load…</button><button class="btn small danger" style="flex:0 0 auto;width:auto" data-legacy-del="${i}">✕</button>`;
+    return `<div class="row" style="flex-wrap:nowrap"><span style="flex:1;min-width:0;font-size:12px">${label}: ${body}</span>${btns}</div>`;
   }
   close() { this.pause.classList.add('hidden'); }
   isOpen() { return !this.pause.classList.contains('hidden'); }
