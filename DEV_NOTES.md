@@ -107,3 +107,10 @@ Read this first. It explains how the game is put together, how to test and deplo
 - StoryChapters (Expansion 8): each chapter has `steps` (ids `CHnn.k`; the original objective is the 'GOAL' step); chapter `prog` = steps done. Headless test scripts must click through the origin intro dialog before waiting for `mode === 'play'`.
 - Characters & monsters use `MeshKit.UNIT_SOFT` (CharacterBuilder `SOFT`: dense sphere, rounded box, bevelled cylinder, `limb`, `torso`). Buildings and weapon blades still use `UNIT`.
 - Mobile Lite `npcMax` is 2 since 8.1.
+- `js/ui/Guide.js` (First Steps): state in `exp.d.guide` ({done,i,kills,casts,dash,base,list}); undefined for older saves = no guide. `body.guiding` hides the quest column. `Guide.street()` leads along `planRoute` corners.
+- `Game.quickPlay()` = PLAY. A fresh Story state gets a default `setup` in `GameState`, so no reload is needed. `Game.save()` does nothing on the title / creator until a hero exists.
+- Use `ask()` / `tell()` (`js/ui/Ask.js`) instead of `confirm()` / `alert()`: frames can block native dialogs. They are async.
+- Boss positions are corrected once at boot by `settleArenas()` (called from `WorldRules`): never hard-code them elsewhere; read `game.bosses.minis/worlds`.
+- Damage from a boss's proxy caster must carry `_rk` (or `owner`) or it bypasses the rank caps in `BossRanks`.
+- `StatusEffects`: the hero gets 4 s of immunity after each stun / freeze / fear (`ccT`).
+- `Renderer.setResScale()` + `Game.adaptQuality()`: resolution steps ×0.82 down to 0.55; a step that does not help (30 FPS power saver) is undone.
