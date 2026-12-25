@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Entity } from '../world/Entity.js';
 import { buildCharacter, MeshKit } from '../character/CharacterBuilder.js';
 import { buildWolf } from '../world/MonsterModels.js';
+import { planRoute } from '../world/Pathing.js';
 import { randomAppearance } from '../world/Allies.js';
 import { ENEMY_TYPES } from '../world/Enemy.js';
 import { REGIONS, CIRCLES, DUNGEONS, LAIRS, VILLAGES } from '../world/Regions.js';
@@ -43,6 +44,16 @@ export class Caravan extends Entity {
     world.scene.add(this.root);
     this.pos.copy(path[0]);
     this.ambushT = 12;
+    this.still = 0; this.tries = 0; this.mark = this.pos.clone();
+  }
+  // Something is in the way (a crowd, a new building…): look for another way round, and as a last resort step past it.
+  unstick(dt) {
+    if (Math.hypot(this.pos.x - this.mark.x, this.pos.z - this.mark.z) > 1.5) { this.mark.copy(this.pos); this.still = 0; this.tries = 0; return; }
+    this.still += dt; if (this.still < 2.5) return;
+    this.still = 0;
+    const route = this.tries++ < 2 && planRoute(this.world, this.pos, this.path[this.path.length - 1]);
+    if (route) { this.path = route; this.idx = 1; return; }
+    const t = this.path[this.idx]; this.pos.set(t.x, this.world.getHeight(t.x, t.z), t.z); this.warps = (this.warps || 0) + 1; this.tries = 0;
   }
   update(dt) {
     const w = this.world;
@@ -52,8 +63,9 @@ export class Caravan extends Entity {
     const pl = w.game.player;
     const wait = pl.pos.distanceTo(this.pos) > 45;
     let mv = 0;
-    if (d < 3) { this.idx++; if (this.idx >= this.path.length) { this.quest && w.game.guild.completeEscort(this); this.removeMe = true; return; } }
-    else if (!wait) { this.pos.x += dx / d * this.speed * dt; this.pos.z += dz / d * this.speed * dt; this.facing = angleDamp(this.facing, Math.atan2(dx, dz), 3, dt); mv = 1; }
+    if (d < (this.idx === this.path.length - 1 ? 3 : 1.2)) { this.idx++; if (this.idx >= this.path.length) { this.quest && w.game.guild.completeEscort(this); this.removeMe = true; return; } }
+    else if (!wait) { this.pos.x += dx / d * this.speed * dt; this.pos.z += dz / d * this.speed * dt; this.facing = angleDamp(this.facing, Math.atan2(dx, dz), 3, dt); mv = 1; this.unstick(dt); }
+    if (this.quest) this.quest.at = [Math.round(this.pos.x), Math.round(this.pos.z), Math.round(this.hp)];   // saved with the quest: the caravan is there again after a reload
     this.applyPhysics(dt);
     this.root.rotation.y = this.facing;
     this.ox.animate(dt, { move: mv, speed: this.speed * mv });
@@ -62,8 +74,9 @@ export class Caravan extends Entity {
       this.ambushT = rand(22, 32);
       const types = this.quest?.ambush || ['goblin', 'wolf'];
       const ang = rand(0, TAU);
-      for (let i = 0; i < randInt(3, 5); i++) w.game.spawner.spawnEnemy(pick(types), this.pos.clone().add(new THREE.Vector3(Math.cos(ang) * 22 + rand(-4, 4), 0, Math.sin(ang) * 22 + rand(-4, 4))), this.quest?.level);
-      bus.emit('toast', { text: '⚠ Ambush! Protect the caravan!' });
+      let came = 0;
+      for (let i = 0, n = randInt(3, 5); i < n; i++) if (w.game.spawner.spawnEnemy(pick(types), this.pos.clone().add(new THREE.Vector3(Math.cos(ang) * 22 + rand(-4, 4), 0, Math.sin(ang) * 22 + rand(-4, 4))), this.quest?.level)) came++;
+      if (came) bus.emit('toast', { text: '⚠ Ambush! Protect the caravan!' }); else this.ambushT = 6;   // still inside a safe zone
     }
   }
   onDeath() { this.world.game.guild.failEscort(this); }
@@ -212,15 +225,17 @@ export class Guild {
   abandon(id) { this.d.active = this.d.active.filter((q) => q.id !== id); const c = this.game.world.entities.find((e) => e.kind === 'caravan' && e.quest?.id === id); if (c) { c.removeMe = true; } }
   startEscort(q) {
     const from = CIRCLES.find((c) => c.id === q.from), to = CIRCLES.find((c) => c.id === q.to);
-    const pts = [new THREE.Vector3(from.x + 6, 0, from.z + 8)];
-    const steps = 8;
-    for (let i = 1; i <= steps; i++) pts.push(new THREE.Vector3(from.x + (to.x - from.x) * i / steps + (i < steps ? rand(-8, 8) : 0), 0, from.z + (to.z - from.z) * i / steps + (i < steps ? rand(-8, 8) : 0)));
+    this.spawnCaravan(q, new THREE.Vector3(from.x + 6, 0, from.z + 8));
+    this.game.travel?.teleportTo(from.x + 4, from.z + 14);
+  }
+  spawnCaravan(q, start) {
+    const to = CIRCLES.find((c) => c.id === q.to), end = new THREE.Vector3(to.x, 0, to.z);
     q.ambush = this.game.spawner.typesForRegion(to.region === 'wilds' ? 'aurelia' : to.region);
     q.level = Math.max(1, this.game.player.level - 1);
-    const c = new Caravan(this.game.world, pts, q);
+    const c = new Caravan(this.game.world, planRoute(this.game.world, start, end) || [start, end], q);
     c.pos.y = this.game.world.getHeight(c.pos.x, c.pos.z);
     this.game.world.add(c);
-    this.game.travel?.teleportTo(from.x + 4, from.z + 14);
+    return c;
   }
   completeEscort(c) { const q = this.d.active.find((x) => x.id === c.quest.id); if (q) { q.progress = 1; this.checkComplete(q); } }
   failEscort(c) { const q = this.d.active.find((x) => x.id === c.quest?.id); if (q) { this.d.active = this.d.active.filter((x) => x !== q); bus.emit('toast', { text: '❌ The caravan was destroyed. Quest failed.', cls: 'levelup' }); } }
@@ -255,6 +270,14 @@ export class Guild {
   update(dt) {
     this.d.boardT -= dt;
     if (this.d.boardT <= 0) this.refreshBoard();
+    this.escT = (this.escT || 0) - dt;
+    if (this.escT <= 0) {   // an accepted escort whose caravan is not in the world (reloaded save): bring it back where it stood
+      this.escT = 3;
+      for (const q of this.d.active) if (q.type === 'escort' && !this.game.dungeon?.active && !this.game.world.entities.some((e) => e.kind === 'caravan' && e.quest?.id === q.id)) {
+        const from = CIRCLES.find((c) => c.id === q.from), at = q.at || [from.x + 6, from.z + 8, 900];
+        const c = this.spawnCaravan(q, new THREE.Vector3(at[0], 0, at[1])); c.hp = Math.max(c.maxHp * 0.3, at[2]);
+      }
+    }
     for (const P of this.rivals) {
       const wp = P.waypoints[P.wi]; if (!wp) continue;
       const leader = P.ents[0];
