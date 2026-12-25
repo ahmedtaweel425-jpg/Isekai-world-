@@ -1,4 +1,4 @@
-import { xpUnit, TOME_KE, TOME_MAIN_KE, SRC_NAME } from './XpCurve.js';
+import { xpUnit, xpNeed, TOME_KE, TOME_MAIN_KE, SRC_NAME } from './XpCurve.js';
 import { bus } from '../core/EventBus.js';
 import { Window } from '../ui/Window.js';
 import { SKILLS, SKILL_MAP, RARITY } from '../skills/SkillDatabase.js';
@@ -216,11 +216,21 @@ export class QuestTome {
     }
     this.trT -= dt; if (this.trT <= 0) { this.trT = 1; this.renderTracker(); }
   }
+  // Skill Trials pay only when the trial itself was passed. Skills handed out by the class (signature skills, the
+  // Lv 10 ultimate, evolution skills) or by the Zero-to-Hero start complete the entry without a reward.
+  earned(q) { const u = q.unlock; return u?.kind !== 'skill' || (this.U.locked && this.U.met(u.req)); }
   reward(list) {
     const pl = this.game.player; let xp = 0, gold = 0;
-    for (const q of list) { xp += Math.round(xpUnit(Math.max(q.lv, pl.level * 0.5)) * (q.tab === 'main' ? TOME_MAIN_KE : TOME_KE)); gold += Math.round(5 + q.lv); }
-    pl.addXp(xp, 'quest'); pl.addGold(gold, true);
     this.d.pins = this.d.pins.filter((id) => !this.d.done[id]);
+    list = list.filter((q) => this.earned(q));
+    if (!list.length) return;   // only auto-learned skills: ticked off in the Tome, nothing paid
+    for (const q of list) {
+      // a quest can never pay like one far above the hero (a Lv 900 entry finished at Lv 6 used to give 10+ levels)
+      const lv = Math.min(q.lv, pl.level + 5);
+      // …nor more than one full level at once (levels are short at the start)
+      xp += Math.round(Math.min(xpNeed(pl.level), xpUnit(Math.max(lv, pl.level * 0.5)) * (q.tab === 'main' ? TOME_MAIN_KE : TOME_KE))); gold += Math.round(5 + lv);
+    }
+    pl.addXp(xp, 'quest'); pl.addGold(gold, true);
     bus.emit('toast', { text: `✔ Quest complete: ${list[0].title}${list.length > 1 ? ` (+${list.length - 1} more)` : ''} · +${xp} XP · +${gold} gold`, cls: 'levelup' });
     this.game.audio?.play('levelup');
   }
