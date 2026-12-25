@@ -178,6 +178,7 @@ export class Academy {
   // The invitation
   inviteDialog() {
     const g = this.game, D = g.ui.dialog, A = this.A, who = { name: 'Royal Herald Cedric', sub: 'Aurelia Royal District · By order of the Crown', icon: '📜' };
+    this.F.d.flags.heraldSeen = 1;   // Story chapter 7: "Find Royal Herald Cedric" counts once you actually talk to him
     if (A.choice) return D.show(who, A.choice === 'enrolled' ? `Welcome back, student ${this.F.heroName()}. The campus lies north-west, past the Royal Ward.` : `The Academy's doors remain closed to you, ${this.F.heroName()} — by your own choice. Its story goes on without you.`, [{ label: '🏫 Academy status', fn: () => g.ui.openWin(this.ui, 'campus') }, { label: '📍 Track the campus', fn: () => this.track() }]);
     D.show(who, this.F.fmt(`By royal decree of King Aldric IV: the summoned hero <b>{hero}</b> is formally invited to enroll at the <b>Royal Grand Academy</b> of Aurelia — rank duels, the Inter-Kingdom Academy Tournament, and the finest heirs of five kingdoms.<br><br>Or you may refuse, and remain a free adventurer beyond the Academy's walls.`), [
       { label: '🎓 Enroll in the Royal Grand Academy', cls: 'gold', fn: () => this.choose('enrolled', false) },

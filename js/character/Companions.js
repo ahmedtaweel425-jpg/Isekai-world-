@@ -327,7 +327,7 @@ export class Party {
       g.fx.pillar(e.pos, 0xff9ad0, 2, 20, 1);
       g.particles.burst({ pos: e.pos.clone().setY(e.pos.y + 1), count: 40, color: 0xff9ad0, color2: 0xffffff, speed: 8, life: 1, size: 0.6, shape: 1 });
       g.audio.play('levelup');
-      bus.emit('toast', { text: `💖 Tamed ${info.name}! ${info.kind === 'pet' ? 'New pet' : info.kind === 'fly' ? 'New FLYING mount' : 'New mount'} — manage in Party (P). ${info.kind !== 'pet' ? 'Press H to ride.' : ''}`, cls: 'levelup' });
+      bus.emit('toast', { text: `💖 Tamed ${info.name}! ${info.kind === 'pet' ? 'New pet' : info.kind === 'fly' ? 'New FLYING mount' : 'New mount'} — manage in Party (P). ${info.kind !== 'pet' ? 'Press Shift+H (or tap RIDE) to ride.' : ''}`, cls: 'levelup' });
       if (!this.d.activePet) { this.d.activePet = pet.id; }
       if (info.kind !== 'pet' && !this.d.mount) this.d.mount = pet.id;
       this.sync();

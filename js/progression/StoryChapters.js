@@ -215,7 +215,6 @@ export class StoryChapters {
     this.t -= dt; if (this.t > 0) return; this.t = 1;
     const fl = this.fl, F = this.F, route = this.route(), pl = this.game.player;
     if (route) { F.meta.routes = F.meta.routes || []; if (!F.meta.routes.includes(route)) F.meta.routes.push(route); }
-    if (this.exp.academy?.herald) fl.heraldSeen = 1;
     const coreDone = this.core.filter((c) => fl.ch[c.id]).length, open = fl.ch.CH16 || coreDone >= 12;   // the routes open after the Core Saga
     let marks = 0;
     for (const c of this.chapters()) {

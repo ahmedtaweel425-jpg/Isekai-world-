@@ -82,9 +82,33 @@ export class Royal {
     const K = this.K;
     if (this.d.spouse) return;
     if ((K.d.relations[k] || 0) < 60 && K.d.status[k] !== 'alliance') { bus.emit('toast', { text: 'The court refuses: relations must be 60+ or an alliance.' }); return; }
+    this.d.wed = { k, at: Date.now(), was: this.bondOf(k) };   // so Chrono Regression can take the wedding back
     this.d.spouse = k; K.d.status[k] = 'alliance'; K.d.relations[k] = 100;
     this.game.expansion?.banner('💍 ROYAL WEDDING', `${this.game.player.name.toUpperCase()} WEDS ${HEIRS[k].toUpperCase()} · ETERNAL ALLIANCE`, '#ff9ad0');
     this.game.audio?.play('levelup');
+  }
+  // --- Chrono Regression: the marriage belongs to the timeline, like the heroines' hearts
+  bondOf(k) { const K = this.K.d; return { status: K.status[k] || 'neutral', relations: K.relations[k] || 0, vassal: !!this.d.vassals[k] }; }
+  snapshot() { const all = {}; for (const k of Object.keys(HEIRS)) all[k] = this.bondOf(k); return { spouse: this.d.spouse || null, wed: this.d.wed || null, all }; }
+  rewind(A) {   // A = the timeline anchor returned to
+    const now = this.d.spouse, S = A.royal, K = this.K.d;
+    const put = (k, b) => {
+      K.relations[k] = b.relations;
+      if (this.d.conquered?.[k]) return;   // a kingdom taken by force of arms stays taken (strength crosses over)
+      K.status[k] = b.status; if (!b.vassal) delete this.d.vassals[k];
+    };
+    if (S) {   // anchors made since this update remember who you were married to
+      if (S.spouse === now) return;
+      if (now) put(now, S.all[now]);
+      if (S.spouse) put(S.spouse, S.all[S.spouse]);
+      this.d.spouse = S.spouse; this.d.wed = S.wed;
+    } else if (now) {   // older anchors: undo a wedding held after them (undated weddings are taken as later)
+      if (this.d.wed && this.d.wed.at <= A.at) return;
+      put(now, this.d.wed?.was || { status: 'treaty', relations: 60, vassal: false });
+      this.d.spouse = null; this.d.wed = null;
+    } else return;
+    if (now) bus.emit('toast', { text: `💍 In this timeline you never married ${HEIRS[now]}.`, color: '#9adfff' });
+    this.game.ui.kingdom?.refreshIfOpen?.(); this.ui?.refreshIfOpen();
   }
   war(k) {
     const g = this.game, K = this.K;

@@ -610,7 +610,8 @@ export class Fates {
   epilogue() {
     const g = this.game, R = this.d.route, H = this.d.h, P = this.d.pledged, n = this.heroName(), K = g.kingdom;
     const title = R.goddess === 'usurp' ? 'The New God of Astraea' : R.demon === 'usurp' && R.dragon === 'usurp' ? 'Sovereign of Demons and Dragons' : R.demon === 'usurp' ? 'The New Demon King' : R.dragon === 'usurp' ? 'The Dragon Sovereign'
-      : R.gods === 'destruction' ? 'The World-Ender' : R.gods === 'survival' ? 'Savior Who Defied the Four Gods' : (R.demon === 'hero' || R.dragon === 'hero') ? 'Hero of Legend' : R.goddess === 'romance' || P.includes('celestia') ? 'Consort of the Goddess'
+      : R.gods === 'destruction' ? 'The World-Ender' : R.gods === 'survival' ? 'Savior Who Defied the Four Gods' : R.goddess === 'betrayal' ? 'The Heretic Who Turned from Heaven' : (R.demon === 'hero' || R.dragon === 'hero') ? 'Hero of Legend'
+      : R.demon === 'ally' ? 'Prince Consort of the Demon Realm' : R.dragon === 'ally' ? 'Consort of the Dragon Throne' : R.goddess === 'romance' || P.includes('celestia') ? 'Consort of the Goddess'
       : K?.founded ? `Sovereign of ${K.d.name}` : 'The Wandering Otherworlder';
     const core = P.filter((k) => k !== 'celestia'), allOk = core.every((a) => core.every((b) => a === b || this.fam(a, b) >= 60));
     const romance = !core.length ? 'Solitary Path' : core.length === 1 ? `Loyal to One — ${HEROINES[core[0]].name}` : core.length === 2 ? `Loyal to Two — ${core.map((k) => HEROINES[k].name).join(' & ')}${allOk ? '' : ' (an uneasy truce)'}` : `${allOk ? 'Harem' : 'Fractured Harem'} — ${core.map((k) => HEROINES[k].name).join(', ')}`;
@@ -651,7 +652,7 @@ export class Fates {
   anchor(id, label) {
     const core = {}; for (const f of CORE_FIELDS) core[f] = this.d[f];
     const p = this.game.player.pos;
-    this.meta.anchors[id] = { id, label, loop: this.meta.loop, at: Date.now(), pos: [+p.x.toFixed(1), +p.y.toFixed(1), +p.z.toFixed(1)], state: JSON.stringify(core) };
+    this.meta.anchors[id] = { id, label, loop: this.meta.loop, at: Date.now(), pos: [+p.x.toFixed(1), +p.y.toFixed(1), +p.z.toFixed(1)], state: JSON.stringify(core), royal: this.exp.royal?.snapshot() };
   }
   regressMenu() {
     const g = this.game, A = Object.values(this.meta.anchors).sort((a, b) => a.at - b.at);
@@ -668,6 +669,7 @@ export class Fates {
     for (const f of CORE_FIELDS) this.d[f] = core[f];
     for (const k of HEROINE_KEYS) this.d.h[k] = Object.assign(freshHeroine(), this.d.h[k] || {});
     for (const k of wasRec) if (!this.d.h[k].rec) this.unrecruit(k);
+    this.exp.royal?.rewind(A);
     for (const k of CORE8) if (this.d.h[k].rec && !g.party.isRecruited(keyOf(k))) { this.d.h[k].rec = false; this.recruit(k); }
     this.meta.loop++;
     const pl = g.player; pl.pos.set(A.pos[0], A.pos[1] + 0.5, A.pos[2]); pl.vel?.set(0, 0, 0); g.party.teleportAll(pl.pos); g.rig.snapBehind(pl.facing);

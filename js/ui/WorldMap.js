@@ -10,7 +10,7 @@ export class WorldMap {
   constructor(game) {
     this.game = game;
     this.root = el('div', 'overlay hidden');
-    this.root.innerHTML = `<div class="panel col" style="padding:12px;gap:8px;max-width:96vw"><div class="row" style="justify-content:space-between"><div class="h1">🗺 World of Astraea</div><div class="travel-note muted" style="font-size:12px"></div><button class="btn" data-x>✕</button></div>
+    this.root.innerHTML = `<div class="panel map-panel"><div class="row map-head"><div class="h1">🗺 World of Astraea</div><div class="travel-note muted" style="font-size:12px"></div><button class="btn" data-x>✕</button></div>
       <div class="worldmap"><canvas width="900" height="900"></canvas></div>
       <div class="map-legend"><span>✦ Teleport circle (click to travel)</span><span>⛩ Dungeon</span><span>☠ World boss</span><span>⭐ Mini-boss</span><span>★ Quest</span><span>🙂 Companion</span><span>🏠 Village</span></div></div>`;
     document.getElementById('ui-root').appendChild(this.root);
@@ -78,7 +78,10 @@ export class WorldMap {
   click(e) {
     const r = this.cv.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width * this.cv.width, y = (e.clientY - r.top) / r.height * this.cv.height;
-    for (const h of this.hits) if (Math.hypot(h.x - x, h.y - y) < 18) {
+    // the nearest circle within a finger's width (the 900 px map is drawn much smaller on a phone)
+    const reach = Math.max(18, 24 * this.cv.width / r.width), dist = (h) => Math.hypot(h.x - x, h.y - y);
+    const h = this.hits.filter((o) => dist(o) < reach).sort((a, b) => dist(a) - dist(b))[0];
+    if (h) {
       if (!h.ok) return;
       if (!this.travel) { this.root.querySelector('.travel-note').textContent = '⚠ You must stand on a Teleport Circle to travel.'; return; }
       this.game.ui.closeAll();

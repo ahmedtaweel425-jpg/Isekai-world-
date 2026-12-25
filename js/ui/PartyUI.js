@@ -29,7 +29,7 @@ export class PartyUI extends Window {
       this.on('[data-act]', 'click', (n) => { const k = n.dataset.act; P.setActive(k, !d.active.includes(k)); this.render(); });
       this.on('[data-gift]', 'click', (n) => { P.gift(n.dataset.gift); this.render(); });
     } else {
-      B.innerHTML = `<div class="muted" style="margin-bottom:8px">Weaken a tameable beast (Slime, Dire Wolf, Griffin, Wyvern, Golem, Behemoth, Dragon) below ~35% HP (bosses 18%), then press <b>F</b> / Interact. Taming Charms add +35% success. Press <b>H</b> to ride your selected mount.</div>
+      B.innerHTML = `<div class="muted" style="margin-bottom:8px">Weaken a tameable beast (Slime, Dire Wolf, Griffin, Wyvern, Golem, Behemoth, Dragon) below ~35% HP (bosses 18%), then press <b>F</b> / Interact. Taming Charms add +35% success. Press <b>Shift+H</b> (or tap <b>RIDE</b>) to ride your selected mount.</div>
         <div class="cards">${d.pets.map((p) => {
           const I = PET_INFO[p.type];
           return `<div class="card"><div class="t">${I.icon} ${p.name}</div><div class="s">${I.kind === 'pet' ? 'Battle pet' : I.kind === 'fly' ? `Flying mount (speed ×${I.speed})` : `Ground mount (speed ×${I.speed})`}</div>

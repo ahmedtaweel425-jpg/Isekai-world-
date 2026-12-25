@@ -327,9 +327,20 @@ body.touch-mode .quest-tracker { width: min(200px, 30vw); font-size: 11px; }
 .dialog .who { font-weight: 800; font-size: 16px; color: #ffd36a; }
 .dialog .txt { font-size: 14px; line-height: 1.55; }
 .dialog .opts { display: flex; gap: 8px; flex-wrap: wrap; }
-.worldmap { position: relative; width: min(94vw, 88vh); aspect-ratio: 1; border-radius: 12px; overflow: hidden; border: 2px solid var(--line-strong); }
+.map-panel { display: flex; flex-direction: column; gap: 8px; padding: 12px; --mw: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)); --mh: calc(100vh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-width: var(--mw); max-height: var(--mh); }
+@supports (height: 100dvh) { .map-panel { --mh: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); } }
+.map-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; }
+.map-head .h1 { font-size: 18px; } .map-head [data-x] { flex: none; }
+.worldmap { position: relative; flex: none; align-self: center; width: min(var(--mw) - 26px, var(--mh) - 126px); aspect-ratio: 1; border-radius: 12px; overflow: hidden; border: 2px solid var(--line-strong); }
 .worldmap canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
-.map-legend { font-size: 12px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
+.map-legend { font-size: 12px; color: var(--muted); display: flex; gap: 4px 12px; flex-wrap: wrap; }
+/* phones held sideways: the map takes the full height, title / close / legend sit beside it */
+@media (max-height: 560px) and (orientation: landscape) {
+  .map-panel { display: grid; grid-template: "map head" auto "map legend" 1fr / auto minmax(150px, 220px); padding: 8px; gap: 8px 12px; }
+  .worldmap { grid-area: map; width: calc(var(--mh) - 18px); max-width: calc(var(--mw) - 190px); }
+  .map-head { grid-area: head; flex-wrap: wrap; justify-content: flex-start; } .map-head .h1 { width: calc(100% - 56px); font-size: 15px; } .map-head [data-x] { order: 1; } .map-head .btn.small { order: 2; } .map-head .travel-note { order: 3; width: 100%; }
+  .map-legend { grid-area: legend; flex-direction: column; flex-wrap: nowrap; overflow-y: auto; min-height: 0; }
+}
 .quest-tracker { position: absolute; left: max(14px, env(safe-area-inset-left)); top: 170px; width: min(260px, 40vw); font-size: 12px; text-shadow: 0 1px 3px #000; display: flex; flex-direction: column; gap: 5px; }
 .quest-tracker .q { background: rgba(10,6,30,.55); border-left: 3px solid #ffd36a; padding: 4px 8px; border-radius: 4px; }
 .quest-tracker .q b { color: #ffd36a; }
