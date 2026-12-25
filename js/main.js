@@ -20,7 +20,8 @@ import { Inventory } from './economy/Inventory.js';
 import { Guild } from './guild/Guild.js';
 import { Party } from './character/Companions.js';
 import { WorldBuilder } from './world/Landmarks.js';
-import { DungeonSystem } from './world/Dungeon.js';
+import { DungeonSystem, DUNGEON_ORIGIN } from './world/Dungeon.js';
+import { PLANET_HALF, outerHeight } from './world/Geography.js';
 import { Travel } from './world/Travel.js';
 import { Arena } from './world/Arena.js';
 import { CIRCLES, REGIONS } from './world/Regions.js';
@@ -86,7 +87,9 @@ class Game {
     await step(75);
     const w = this.state.world;
     let sx = w?.x ?? CIRCLES[0].x + 4, sz = w?.z ?? CIRCLES[0].z + 10;
-    if (Math.abs(sz) > 1000) { sx = CIRCLES[0].x + 4; sz = CIRCLES[0].z + 10; }
+    // saved inside a dungeon (built far to the south) or in deep water → start at the plaza; the outer continents are fine
+    const inRift = Math.abs(sx - DUNGEON_ORIGIN.x) < 220 && Math.abs(sz - DUNGEON_ORIGIN.z) < 220;
+    if (inRift || Math.abs(sx) > PLANET_HALF || Math.abs(sz) > PLANET_HALF || (Math.max(Math.abs(sx), Math.abs(sz)) < 900 ? this.terrain.getHeight(sx, sz) : outerHeight(sx, sz)) < -4) { sx = CIRCLES[0].x + 4; sz = CIRCLES[0].z + 10; }
     this.player.pos.set(sx, this.world.getHeight(sx, sz), sz);
     this.player.facing = Math.PI;
     if (w?.time !== undefined) this.sky.time = w.time;
@@ -221,7 +224,8 @@ class Game {
   }
   save() {
     if (!this.player || this.noSave) return;
-    this.state.save({ world: { x: this.player.pos.x, z: this.player.pos.z, time: this.sky.time } });
+    const at = this.expansion?.voyage?.v?.land || this.player.pos;   // mid-voyage: the hero continues from the destination, not from the open sea
+    this.state.save({ world: { x: at.x, z: at.z, time: this.sky.time } });
   }
   musicMood() {
     if (this.mode === 'title' || this.mode === 'creator') return 'menu';

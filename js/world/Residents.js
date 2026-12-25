@@ -88,6 +88,11 @@ export class Residents {
       const b = this.placeNew('estate', spot.x, spot.z, spot.yaw, 7000 + i, { house: N.house });
       b.noble = N; b.town = R.short || R.name; b.region = N.region;
     });
+    if (!this.stables) {   // the walled city is full: the Airship Dock stands just outside it (last, so nobody's address changes)
+      const R = REGIONS.aurelia, def = NEW_TYPES.stables; let spot = null;
+      for (const [a, b] of [[132, 190], [190, 280]]) { spot = findSpot(this.game, R.x, R.z, a, b, def.w, def.d, 8123); if (spot) break; }
+      if (spot) { const b = this.placeNew('stables', spot.x, spot.z, spot.yaw, 8123); b.town = 'Aurelia'; b.region = 'aurelia'; this.stables = b; }
+    }
     if (this.stables) { const s = this.stables, c = Math.cos(s.yaw), sn = Math.sin(s.yaw); this.exp.voyage.airDock(V3(s.x + 10 * c - 2 * sn, s.y, s.z - 10 * sn - 2 * c), 'Aurelia Airship Dock'); }
   }
   townAt(x, z) { let best = null, bd = 170; for (const T of this.towns) { const d = Math.hypot(x - T.x, z - T.z); if (d < bd) { bd = d; best = T; } } return best; }

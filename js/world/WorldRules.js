@@ -307,7 +307,8 @@ export class WorldRules {
     this.d.clock += dt; this.haltT -= dt;
     this.vortexMat.uniforms.time.value += dt;
     // gate barrier: unauthorised players are held at the gate (no walls in the gap)
-    for (const C of this.cities) {
+    const aloft = this.exp.voyage?.active(); if (aloft) this.side = {};   // airships pass over the walls: no gate checks up there
+    if (!aloft) for (const C of this.cities) {
       const dx = pl.pos.x - C.x, dz = pl.pos.z - C.z, d = Math.hypot(dx, dz);
       if (Math.abs(d - C.R) > 30) { this.side[C.key] = d < C.R ? 'in' : 'out'; continue; }
       const side = this.side[C.key] ?? (d < C.R ? 'in' : 'out');
