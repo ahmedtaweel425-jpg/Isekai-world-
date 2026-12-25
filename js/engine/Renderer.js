@@ -68,13 +68,19 @@ export class Renderer {
     name = normTier(name);
     this.qualityName = name;
     this.q = Object.assign({}, QUALITY[name], this.overlay || {});      // edition overrides (Mobile Lite / PC Ultra)
-    const pr = Math.min(window.devicePixelRatio || 1, this.dprCap || this.q.pixelRatio);
+    const pr = Math.min(window.devicePixelRatio || 1, this.dprCap || this.q.pixelRatio) * (this.resScale || 1);
     this.renderer.setPixelRatio(pr);
     this.renderer.shadowMap.enabled = this.q.shadows;
     this.scene.fog.far = this.q.fogFar;
     this.scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => (m.needsUpdate = true)); } });
     this.resize();
     for (const fn of this.listeners) fn(this.q, name);
+  }
+  // Dynamic resolution: the cheapest way to win frames on weak phones (no material rebuilds, nothing disappears).
+  setResScale(k) {
+    this.resScale = k;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.dprCap || this.q.pixelRatio) * k);
+    this.resize();
   }
   onQuality(fn) { this.listeners.push(fn); }
   resize() {

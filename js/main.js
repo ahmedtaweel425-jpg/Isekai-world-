@@ -170,18 +170,32 @@ class Game {
     this._fpsT = (this._fpsT || 0) + rdt; this._fpsN = (this._fpsN || 0) + 1;
     if (this._fpsT < 5) return;
     const fps = this._fpsN / this._fpsT; this._fpsT = 0; this._fpsN = 0;
+    // Mobile Lite fixes its own detail level, so tiers alone barely help there: shrink the render resolution first
+    if (this.renderer.dprCap && this.edition?.key === 'mobile' && this.state.settings.autoQuality !== false) {
+      const k = this.renderer.resScale || 1;
+      if (this._resWas) {                                         // did the last step help? if not (e.g. a 30 FPS power-saver cap), give the sharpness back and stop
+        if (fps < this._resFps * 1.06) { this.renderer.setResScale(this._resWas); this._resStop = true; }
+        this._resWas = 0; this.particles.setScale(this.renderer.renderer.domElement.height);
+        if (fps >= 45 || this._resStop) return;
+      }
+      this._resLow = fps < 45 ? (this._resLow || 0) + 1 : 0;
+      if (this._resLow >= 2 && !this._resStop && k > 0.56) { this._resLow = 0; this._resWas = k; this._resFps = fps; this.renderer.setResScale(+(k * 0.82).toFixed(3)); this.particles.setScale(this.renderer.renderer.domElement.height); return; }
+    }
     this._lowCount = fps < 32 ? (this._lowCount || 0) + 1 : 0;
     const q = this.renderer.qualityName;
     const ti = TIER_KEYS.indexOf(q);
     if (this._lowCount >= 2 && ti > 0 && this.state.settings.autoQuality !== false) {
       this._lowCount = 0;
+      const k = this.renderer.resScale || 1, stop = this._resStop;      // an automatic step keeps the resolution it already chose
       this.setQuality(TIER_KEYS[ti - 1]);
+      this._resStop = stop; if (k < 1) { this.renderer.setResScale(k); this.particles.setScale(this.renderer.renderer.domElement.height); }
       bus.emit('toast', { text: `⚙ Low frame rate detected (${Math.round(fps)} FPS) — graphics lowered automatically.` });
     }
   }
   setQuality(name) {
     this.state.settings.quality = name;
     this.state.saveSettings();
+    this.renderer.resScale = 1; this._resStop = false; this._resWas = 0;
     this.renderer.applyQuality(name);
     this.particles.setScale(this.renderer.renderer.domElement.height);
     bus.emit('toast', { text: `Graphics: ${TIER_INFO[this.renderer.qualityName].name}` });

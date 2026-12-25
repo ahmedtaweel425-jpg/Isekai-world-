@@ -272,7 +272,7 @@ export class Residents {
       if (r.noble) { want.add(r.id + '#g0'); want.add(r.id + '#g1'); }
     }
     for (const [k, n] of this.spawned) if (!want.has(k)) { n.removeMe = true; this.game.world.interactables = this.game.world.interactables.filter((it) => it.npc !== n); this.spawned.delete(k); }
-    for (const k of want) if (!this.spawned.has(k)) this.spawn(k);
+    for (const k of want) if (!this.spawned.has(k)) { this.spawn(k); break; }   // one per tick: building several characters in one frame is a visible hitch on phones
   }
   spawn(key) {
     const g = this.game, [id, guard] = key.split('#'), r = this.byId.get(id); if (!r) return;

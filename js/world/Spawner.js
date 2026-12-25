@@ -16,6 +16,7 @@ export class Spawner {
     this.timer = 1;
     this.lairState = LAIRS.map((l) => ({ ...l, boss: null, respawn: 0 }));
     this.ambient = true;
+    this.queue = []; this.queueT = 0;
   }
   get world() { return this.game.world; }
   levelAt(x, z) {
@@ -70,14 +71,19 @@ export class Spawner {
           const type = this.pickType(p.x, p.z, this.game.sky.isNight());
           const T = ENEMY_TYPES[type];
           const n = type === 'slime' ? randInt(2, 4) : type === 'wolf' || type === 'goblin' || type === 'imp' ? randInt(2, 3) : T.mass > 2 ? 1 : randInt(1, 2);
-          for (let i = 0; i < n; i++) this.spawnEnemy(type, p.clone().add(new THREE.Vector3(rand(-4, 4), 0, rand(-4, 4))));
+          for (let i = 0; i < n; i++) this.queue.push([type, p.clone().add(new THREE.Vector3(rand(-4, 4), 0, rand(-4, 4)))]);   // the pack arrives one by one (no frame hitch)
         }
       }
       if (!inDungeon) for (const e of this.world.entities) {
         if (e.team === 'enemy' && !e.isBoss && !e.elite && !e.tourney && !e.siegeTarget && e.kind !== 'summon' && e.pos.distanceToSquared(pl.pos) > 150 * 150) { e.alive = false; e.removeMe = true; }
       }
     }
-    if (inDungeon) return;
+    this.queueT -= dt;
+    if (this.queue.length && this.queueT <= 0) {
+      this.queueT = 0.15;
+      if (inDungeon || !this.ambient || this.game.siege?.active || this.queue[0][1].distanceTo(pl.pos) > 130) this.queue.length = 0;
+      else this.spawnEnemy(...this.queue.shift());
+    }
   }
   // ---------------------------------------------------------------- creative API
   spawnBoss(type) {
