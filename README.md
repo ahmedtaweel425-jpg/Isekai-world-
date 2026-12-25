@@ -18,20 +18,18 @@ ES modules need to be served over HTTP; opening `index.html` directly with `file
 - **Phones:** the render resolution adapts to the device; monsters and townsfolk appear one per frame. iPhones and phones with 4 GB of memory or less start at a lower resolution.
 - **Fixes:** auto-learned skills no longer pay Skill Trial XP, Tournament duels and team fights start, caravans find their way, voyages arrive, marriage rolls back with Chrono Regression, the World Map fits phones.
 
-### CrazyGames Basic Launch
-Checked in December 2026 against docs.crazygames.com (technical, gameplay, account, game-covers and Basic Launch pages, read through a search tool).
+### Publishing on itch.io
+Limits from itch.io's HTML5 guide (itch.io/docs/creators/html5, read through a search tool in December 2026):
 
-| Requirement | This game |
+| Limit | This game |
 |---|---|
-| ≤ 50 MB in total without the SDK (≤ 20 MB for the mobile homepage) | about 15 MB |
-| ≤ 1,500 files, relative paths only | about 135 files, all relative |
-| New players reach gameplay in at most one click | PLAY |
-| English, text at least 11 px at 800×450 | yes |
-| No own fullscreen button, no external links or cross-promotion, no external login, no ads | none in the game |
-| SDK | optional for Basic Launch, not included (required for Full Launch) |
-| Covers 1920×1080, 800×1200, 800×800 | `publish/crazygames/` |
+| ZIP with `index.html` at the top level | yes |
+| ≤ 1,000 files, ≤ 500 MB extracted, ≤ 200 MB per file | 129 files, about 15 MB |
+| File paths ≤ 240 characters | 46 at most |
+| Cover image 630×500 | `publish/itch/cover_630x500.png` |
 
-Upload a zip of `index.html`, `manifest.webmanifest`, `icon.svg`, `assets/`, `css/`, `js/` and `vendor/`, with `index.html` at the top level. Leave `publish/`, `README.md` and `DEV_NOTES.md` out.
+Zip `index.html`, `manifest.webmanifest`, `icon.svg`, `assets/`, `css/`, `js/` and `vendor/`. Leave `publish/`, `README.md` and `DEV_NOTES.md` out.
+On the project page choose **HTML**, tick **This file will be played in the browser**, and use **Click to launch in fullscreen**: in "Embed in page" mode itch.io's own fullscreen button sits in the bottom-right corner, on top of the touch ATK button.
 
 ## Balance, Evolution & Leveling (Task 6.1)
 - **Leveling 1 → 1000** needs about 65,000 standard-monster kills' worth of XP (was about 244,000; about 310,000–434,000 real kills). Bosses, dungeons, Guild quests, the Quest Tome, exploration and events now pay XP that scales with your level. Monsters far below you pay little. The Quest Tome ▸ Classes shows your XP to the next level and where your XP came from.
