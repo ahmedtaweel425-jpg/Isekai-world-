@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { regionAt, LAIRS } from './Regions.js';
 import { bus } from '../core/EventBus.js';
 import { ELEMENTS } from '../skills/Elements.js';
 import { SKILL_MAP, UNIQUE_SKILLS } from '../skills/SkillDatabase.js';
@@ -52,6 +53,29 @@ export const WORLD_BOSSES = [
 ];
 export const MYTHIC_TIER = 5;
 
+// The seas, straits and lava were carved after these spots were chosen: move any boss whose ground is flooded or
+// molten — or that stands inside / at the walls of a safe zone, where gate guards would steal the kill — to the
+// nearest open ground of the same region (map markers and quest targets follow). Called by WorldRules.
+export function settleArenas(game, safeAt) {
+  const T = game.terrain, bad = (x, z) => {
+    if (safeAt(x, z, 45)) return 1;
+    let n = 0, b = 0;
+    for (let dx = -18; dx <= 18; dx += 6) for (let dz = -18; dz <= 18; dz += 6) { if (dx * dx + dz * dz > 330) continue; n++; const h = T.getHeight(x + dx, z + dz); if (h < 0.6 || T.isLava(x + dx, z + dz, h)) b++; }
+    return b / n;
+  };
+  for (const B of [...MINI_BOSSES, ...WORLD_BOSSES]) {
+    if (bad(B.x, B.z) <= 0.06) continue;
+    const R = regionAt(B.x, B.z), ox = B.x, oz = B.z; let spot = null;
+    for (let r = 8; r <= 260 && !spot; r += 8) for (let k = 0, n = Math.ceil(r / 3); k < n; k++) {
+      const a = k / n * TAU, x = ox + Math.cos(a) * r, z = oz + Math.sin(a) * r;
+      if (Math.abs(x) < 850 && Math.abs(z) < 850 && regionAt(x, z) === R && bad(x, z) <= 0.02 && T.slopeAt(x, z) < 0.9) { spot = [x, z]; break; }
+    }
+    if (!spot) continue;
+    [B.x, B.z] = spot;
+    for (const D of [...game.bosses.minis, ...game.bosses.worlds]) if (D.id === B.id) { D.x = B.x; D.z = B.z; }
+    for (const L of LAIRS) if (L.x === ox && L.z === oz) { L.x = B.x; L.z = B.z; }
+  }
+}
 const _v = new THREE.Vector3();
 export class BossDirector {
   constructor(game) {
@@ -216,7 +240,7 @@ export class BossDirector {
           const base = Math.atan2(tgt.pos.x - e.pos.x, tgt.pos.z - e.pos.z);
           for (let i = 0; i < 12; i++) {
             const a = base + (i - 5.5) * 0.12 + (w % 2) * 0.06;
-            const fake = { pos: e.pos.clone().setY(e.pos.y + e.height * 0.4), team: e.team, facing: a, height: 0, atk: e.atk, alive: true, scale: 0 };
+            const fake = { pos: e.pos.clone().setY(e.pos.y + e.height * 0.4), team: e.team, facing: a, height: 0, atk: e.atk, alive: true, scale: 0, name: e.name, isBoss: true, _rk: e._rk };   // carries the boss's rank: bolts and the burns they leave obey its damage caps
             g.caster.castBolt(fake, el, e.atk * 0.5, null, { speed: 22, scale: 1.4 });
           }
         });

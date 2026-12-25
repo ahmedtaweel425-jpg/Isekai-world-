@@ -75,13 +75,13 @@ export class BossRanks {
     // Task 6.1: per-hit damage caps (no one-shots) and the EXPOSED window after a boss's biggest move
     const W = game.world, dmg = W.damage.bind(W);
     W.damage = (t, a, o = {}) => {
-      const pl = game.player, src = o.source;
-      if (t === pl && src?._rk && a > 0) {
-        const R = src._rk.R, tele = o.color === '#ff5060';
+      const pl = game.player, src = o.source, by = src?._rk || src?.owner?._rk;   // a boss's summons share its limits
+      if (t === pl && by && a > 0) {
+        const R = by.R, tele = o.color === '#ff5060';
         if (o.dot) a = Math.min(a, pl.maxHp * R.dotCap);   // burn / poison ticks from a boss's skills scale with rank
         else a = Math.min(a, (tele ? R.capT : R.cap) * pl.maxHp * (100 + Math.max(0, pl.def || 0)) / 100);
         if (!tele) {   // pressure governor: untelegraphed damage (melee, native skills, DoT) is limited to R.dps of Max HP per second
-          const rk = src._rk, mit = 100 / (100 + Math.max(0, pl.def || 0)), f = a * mit / pl.maxHp, room = Math.max(0, R.dps * 3 - rk.heat);
+          const rk = by, mit = 100 / (100 + Math.max(0, pl.def || 0)), f = a * mit / pl.maxHp, room = Math.max(0, R.dps * 3 - rk.heat);
           if (f > room) a *= Math.max(0.25, room / f);
           rk.heat += a * mit / pl.maxHp;
         }

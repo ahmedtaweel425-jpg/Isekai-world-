@@ -15,6 +15,10 @@ export const StatusEffects = {
     }
     const d = STATUS[key];
     let dur = d.dur * durMul * (d.stun || d.fear ? resist : 1);
+    if ((d.stun || d.fear) && ent === ent.world?.game?.player) {   // no stun-lock: 4 s of immunity after every stun / freeze / fear on the hero
+      if (ent.ccT > 0) return;
+      ent.ccT = dur + 4;
+    }
     if (key === 'knock') { ent.vel.y = Math.max(ent.vel.y, 7 * resist * power); }
     const cur = ent.status.get(key);
     if (cur) { cur.t = Math.max(cur.t, dur); cur.power = Math.max(cur.power, power); cur.src = src || cur.src; }
@@ -23,6 +27,7 @@ export const StatusEffects = {
   clear(ent) { ent.status.clear(); ent.chillStacks = 0; },
   // Recompute modifiers and tick DoTs. Returns nothing; writes ent.slowMul, ent.stunned, ent.vulnMul, ent.feared, ent.localTime.
   update(ent, dt, world) {
+    if (ent.ccT > 0) ent.ccT -= dt;
     let slow = 0, vuln = 0, stunned = false, feared = false, timeSlow = 0;
     for (const [key, s] of ent.status) {
       s.t -= dt;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { rankByKey, guardianRank } from './BossRanks.js';
+import { settleArenas } from './Bosses.js';
 import { bus } from '../core/EventBus.js';
 import { Entity } from './Entity.js';
 import { buildCharacter, MeshKit } from '../character/CharacterBuilder.js';
@@ -99,6 +100,7 @@ export class WorldRules {
     this.guards = new Map(); this.t = 0; this.pushT = 0; this.haltT = 0; this.side = {};
     this.buildCities();
     this.buildSafeZones();
+    settleArenas(game, (x, z, pad) => this.safeAt(x, z, pad));
     this.hookSpawns();
     this.addDungeons();
     this.fog = new FogOfWar(game, this);
