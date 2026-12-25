@@ -100,4 +100,4 @@ export const CLASSES = {
   },
 };
 
-export const RANDOM_NAMES = ['Kaito', 'Rimuru', 'Aria', 'Sora', 'Lilith', 'Ren', 'Yuki', 'Akira', 'Elara', 'Zephyr', 'Kiyo', 'Seraphine', 'Ryuu', 'Mira', 'Kael', 'Noir', 'Hikari', 'Azura'];
+export const RANDOM_NAMES = ['Kaito', 'Rowan', 'Aria', 'Sora', 'Lilith', 'Ren', 'Yuki', 'Akira', 'Elara', 'Zephyr', 'Kiyo', 'Seraphine', 'Ryuu', 'Mira', 'Kael', 'Noir', 'Hikari', 'Azura'];

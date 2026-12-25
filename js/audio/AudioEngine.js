@@ -10,6 +10,8 @@ export class AudioEngine {
     this.listener = null;
     this.music = null;
   }
+  // silence while the tab is in the background
+  hush(on) { const c = this.ctx; if (!c) return; try { (on ? c.suspend() : c.resume())?.catch?.(() => {}); } catch { /* ignore */ } }
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;

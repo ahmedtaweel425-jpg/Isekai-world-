@@ -220,6 +220,7 @@ export class Residents {
     const who = { name: rec.owner, sub: `${rec.role} · ${rec.name} · ${rec.town}`, icon: rec.noble ? '👑' : { shop: '💰', forge: '⚒', alchemy: '⚗', inn: '🍺', stables: '🐎', auction: '🔨' }[rec.service] || '🏠' };
     const opts = [];
     const shopKey = REGIONS[rec.region] ? rec.region : 'village';
+    if (rec.service === 'guild') opts.push(g.guild.registered ? { label: '📜 Quest Board', cls: 'primary', fn: () => ui.openGuild('board') } : { label: '📝 Register as Adventurer (free)', cls: 'primary', fn: () => { g.guild.register(); this.visit(rec); } });
     if (rec.service === 'shop' || rec.service === 'auction') opts.push({ label: rec.service === 'auction' ? '🔨 Bid & Sell' : '🛒 Browse Wares', cls: 'primary', fn: () => ui.openInventory('shop', { shop: rec.service === 'auction' ? 'netheris' : shopKey }) });
     if (rec.service === 'forge') opts.push({ label: '⚒ Forge & Refine', cls: 'primary', fn: () => ui.openInventory('forge', { station: 'forge' }) });
     if (rec.service === 'alchemy') opts.push({ label: '⚗ Brew Potions', cls: 'primary', fn: () => ui.openInventory('alchemy', { station: 'alchemy' }) });

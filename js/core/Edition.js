@@ -14,14 +14,18 @@ export const EDITIONS = {
   mobile: {
     key: 'mobile', icon: '📱', name: 'Mobile Lite Edition',
     desc: 'Smooth 60 fps: no heavy shadows, Bloom or water reflections; fast anime rim lighting, 512 px mipmapped textures, tighter fog, 75% lighter foliage & NPC draw calls.',
-    tier: 'adventurer', dprCap: 1.5,
+    tier: 'adventurer',
+    // iPhones / iPads and low-memory phones can run out of graphics memory at high resolutions
+    get dprCap() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) || (navigator.deviceMemory || 8) <= 4 ? 1 : 1.5; },
     overlay: { shadows: false, bloom: false, shafts: false, water: 1, texRes: 512, fogFar: 300, props: 0.3, grass: 650, sway: 0, outline: false, archOutline: false, charDist: 42, npcMax: 2, propCull: [40, 70, 110], maxEnemies: 12, grassField: 0, terrainRes: 260 },
   },
 };
 const KEY = 'isekai-chronicles-settings-v1';
 export function autoEdition() {
   const coarse = matchMedia('(pointer: coarse)').matches, ua = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-  return coarse || ua ? 'mobile' : 'pc';
+  // Chromebooks and computers with 4 GB of memory or less start light too (it can be switched in Graphics)
+  const weak = /CrOS/.test(navigator.userAgent) || (navigator.deviceMemory || 8) <= 4;
+  return coarse || ua || weak ? 'mobile' : 'pc';
 }
 // Resolve at boot (before the renderer exists) and remember the choice in settings.
 export function resolveEdition(settings) {

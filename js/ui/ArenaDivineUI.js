@@ -1,3 +1,4 @@
+import { ask } from './Ask.js';
 import { Window } from './Window.js';
 import { CHAMPIONS, TEAMS, TOURNEY_RANKS } from '../world/Tournament.js';
 import { BLESSINGS, TIER_NAMES } from '../character/Divine.js';
@@ -45,7 +46,7 @@ export class DivineUI extends Window {
         <div class="s">Requirement: Level ${D.requiredLevel()} (you are Lv.${pl.level})${this.game.state.creative ? ' — waived in God Mode' : ''}</div>
         <div class="row" style="justify-content:center">${TIER_NAMES.map((t, i) => `<b style="color:${i <= d.tier ? '#fff0c0' : '#555'}">${t}</b>`).join(' › ')}</div>
         <button class="btn gold" data-re ${ok ? '' : 'disabled'}>✨ Undergo Divine Reincarnation</button></div>`;
-      this.on('[data-re]', 'click', () => { if (confirm('Reincarnate now? Your level resets but you keep your gear, skills and kingdom.')) D.reincarnate(); });
+      this.on('[data-re]', 'click', () => ask('Reincarnate now? Your level resets but you keep your gear, skills and kingdom.', { yes: 'Reincarnate' }).then((y) => { if (y) D.reincarnate(); }));
     } else {
       B.innerHTML = `<div class="cards">${Object.entries(BLESSINGS).map(([k, b]) => `<div class="card"><div class="t">${b.icon} ${b.name}</div><div class="s">${b.desc}</div><div class="mini-bar"><i style="width:${D.rank(k) / b.max * 100}%"></i></div><div class="row"><span class="s">Rank ${D.rank(k)}/${b.max}</span><button class="btn small primary" data-b="${k}" ${D.rank(k) >= b.max || d.points < 1 ? 'disabled' : ''}>+1 (1 pt)</button></div></div>`).join('')}</div>`;
       this.on('[data-b]', 'click', (n) => { D.buy(n.dataset.b); this.render(); });

@@ -70,6 +70,8 @@ export class GameState {
     this.world = save?.world || null; // {x,z,time}
     for (const k of EXTRA) this[k] = save?.[k] || null;
     if (!save) { try { this.setup = JSON.parse(sessionStorage.getItem('isekai-setup')) || null; } catch { this.setup = null; } }
+    // a brand-new Story player needs no setup screens: the world is ready with the standard rules (PLAY on the title)
+    if (!save && !this.setup && this.worldMode === 'story') this.setup = { mode: 'story', style: this.settings.artStyle || 'anime', tier: this.settings.quality, origin: 'royal', death: 'standard', threat: 1, seed: Math.random().toString(36).slice(2, 10).toUpperCase(), createdAt: Date.now() };
     if (this.worldMode === 'creative') this.creative = true;   // Creative Sandbox world: everything unlocked
     else if (save?.setup) this.creative = false;             // Story worlds made by the World Setup never use cheats
     if (this.setup?.seed) seedRandom(this.setup.seed);

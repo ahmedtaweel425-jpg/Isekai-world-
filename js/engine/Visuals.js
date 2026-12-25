@@ -146,9 +146,7 @@ export class Visuals {
     const R = this.game.renderer;
     if (R.composer) return;
     try {
-      // bundled copy first (works offline), CDN as a fallback
-      const load = (f) => import(new URL(`../../vendor/jsm/postprocessing/${f}`, import.meta.url).href)
-        .catch(() => import(`https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/${f}`));
+      const load = (f) => import(new URL(`../../vendor/jsm/postprocessing/${f}`, import.meta.url).href);   // bundled: the game never loads anything from another site
       const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all(
         ['EffectComposer.js', 'RenderPass.js', 'UnrealBloomPass.js', 'OutputPass.js'].map(load));
       if (!this.q?.bloom) return;

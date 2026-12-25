@@ -79,7 +79,8 @@ export class Renderer {
   // Dynamic resolution: the cheapest way to win frames on weak phones (no material rebuilds, nothing disappears).
   setResScale(k) {
     this.resScale = k;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.dprCap || this.q.pixelRatio) * k);
+    const pr = Math.min(window.devicePixelRatio || 1, this.dprCap || this.q.pixelRatio) * k;
+    this.renderer.setPixelRatio(pr); this.composer?.setPixelRatio(pr);
     this.resize();
   }
   onQuality(fn) { this.listeners.push(fn); }

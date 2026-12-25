@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { RANDOM_NAMES } from './character/CharacterData.js';
 import { GameState, SAVE_KEYS, setActiveWorld } from './core/GameState.js';
 import { Input } from './core/Input.js';
 import { bus } from './core/EventBus.js';
-import { isTouchDevice } from './core/utils.js';
+import { isTouchDevice, pick } from './core/utils.js';
 import { Renderer, QUALITY, TIER_KEYS, TIER_INFO } from './engine/Renderer.js';
 import { Sky } from './engine/Sky.js';
 import { CameraRig } from './engine/CameraRig.js';
@@ -117,7 +118,7 @@ class Game {
     window.addEventListener('keydown', () => this.audio.init(), { once: true });
     window.addEventListener('beforeunload', () => this.save());
     window.addEventListener('resize', () => this.particles.setScale(this.renderer.renderer.domElement.height));
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); this.audio.hush(document.hidden); });
     // warm up shaders/skill materials
     this.renderer.render();
     await step(100);
@@ -128,6 +129,7 @@ class Game {
     const ng = sessionStorage.getItem('isekai-new');
     const cont = sessionStorage.getItem('isekai-continue');
     if (cont) { sessionStorage.removeItem('isekai-continue'); this.audio.init(); this.startPlay(); bus.emit('toast', { text: '💾 Save loaded.' }); }
+    else if (ng === 'quick' && !this.state.hasSave) { sessionStorage.removeItem('isekai-new'); this.quickPlay(); }
     else if (ng) { sessionStorage.removeItem('isekai-new'); this.state.creative = ng === 'god'; this.audio.init(); this.ui.openCreator(true); }
     else this.ui.menu.showTitle();
     this.applyTouchMode();
@@ -145,6 +147,16 @@ class Game {
     this.props?.applyQuality(q);
     this.visuals?.applyTier(q);
     if (this.world) for (const e of this.world.entities) { e.root.traverse((o) => { if (o.userData.outline) o.visible = q.outline; }); if (e.root.userData.blob) e.root.userData.blob.visible = !q.shadows; }
+  }
+  // PLAY for a new player: straight into the first fight with a ready-made hero — no setup, no creator, no reload.
+  // (the look can be changed any time from Menu → Character)
+  quickPlay() {
+    if (this.state.worldMode !== 'story' || this.state.hasSave) { setActiveWorld('story'); this.noSave = true; sessionStorage.removeItem('isekai-setup'); sessionStorage.setItem('isekai-new', 'quick'); location.reload(); return; }
+    this.audio.init();
+    this.state.setup = Object.assign(this.expansion.setup, { quick: true });
+    this.state.profile.name = pick(RANDOM_NAMES);
+    this.ui.openCreator(true);
+    this.ui.creator.confirm();
   }
   newGame(kind) {
     try { localStorage.removeItem(SAVE_KEYS[kind === 'god' || kind === 'creative' ? 'creative' : 'story']); } catch { /* ignore */ }
@@ -170,18 +182,18 @@ class Game {
     this._fpsT = (this._fpsT || 0) + rdt; this._fpsN = (this._fpsN || 0) + 1;
     if (this._fpsT < 5) return;
     const fps = this._fpsN / this._fpsT; this._fpsT = 0; this._fpsN = 0;
-    // Mobile Lite fixes its own detail level, so tiers alone barely help there: shrink the render resolution first
-    if (this.renderer.dprCap && this.edition?.key === 'mobile' && this.state.settings.autoQuality !== false) {
+    // Both editions fix their own resolution, so tiers alone barely help a weak device: shrink the render resolution first
+    if (this.renderer.dprCap && this.state.settings.autoQuality !== false) {
       const k = this.renderer.resScale || 1;
       if (this._resWas) {                                         // did the last step help? if not (e.g. a 30 FPS power-saver cap), give the sharpness back and stop
         if (fps < this._resFps * 1.06) { this.renderer.setResScale(this._resWas); this._resStop = true; }
         this._resWas = 0; this.particles.setScale(this.renderer.renderer.domElement.height);
         if (fps >= 45 || this._resStop) return;
       }
-      this._resLow = fps < 45 ? (this._resLow || 0) + 1 : 0;
+      this._resLow = fps < 45 ? (this._resLow || 0) + (fps < 25 ? 2 : 1) : 0;      // very slow devices are helped after 5 s instead of 10
       if (this._resLow >= 2 && !this._resStop && k > 0.56) { this._resLow = 0; this._resWas = k; this._resFps = fps; this.renderer.setResScale(+(k * 0.82).toFixed(3)); this.particles.setScale(this.renderer.renderer.domElement.height); return; }
     }
-    this._lowCount = fps < 32 ? (this._lowCount || 0) + 1 : 0;
+    this._lowCount = fps < 32 ? (this._lowCount || 0) + (fps < 20 ? 2 : 1) : 0;
     const q = this.renderer.qualityName;
     const ti = TIER_KEYS.indexOf(q);
     if (this._lowCount >= 2 && ti > 0 && this.state.settings.autoQuality !== false) {
@@ -238,6 +250,7 @@ class Game {
   }
   save() {
     if (!this.player || this.noSave) return;
+    if (!this.state.hasSave && (this.mode === 'title' || this.mode === 'creator')) return;   // nobody has started playing yet: leaving the title must not create a save
     const at = this.expansion?.voyage?.v?.land || this.player.pos;   // mid-voyage: the hero continues from the destination, not from the open sea
     this.state.save({ world: { x: at.x, z: at.z, time: this.sky.time } });
   }
@@ -259,7 +272,7 @@ class Game {
 
   loop(now) {
     requestAnimationFrame((t) => this.loop(t));
-    const rdt = Math.min(0.05, (now - this.last) / 1000);
+    const rdt = Math.max(0, Math.min(0.05, (now - this.last) / 1000));
     this.last = now;
     const ts = this.fx.timeScale(rdt);
     const dt = rdt * ts;

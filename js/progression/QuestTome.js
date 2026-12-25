@@ -230,6 +230,7 @@ export class QuestTome {
       // …nor more than one full level at once (levels are short at the start)
       xp += Math.round(Math.min(xpNeed(pl.level), xpUnit(Math.max(lv, pl.level * 0.5)) * (q.tab === 'main' ? TOME_MAIN_KE : TOME_KE))); gold += Math.round(5 + lv);
     }
+    xp = Math.min(xp, xpNeed(pl.level));   // several entries ticked off in the same moment still give one level at most
     pl.addXp(xp, 'quest'); pl.addGold(gold, true);
     bus.emit('toast', { text: `✔ Quest complete: ${list[0].title}${list.length > 1 ? ` (+${list.length - 1} more)` : ''} · +${xp} XP · +${gold} gold`, cls: 'levelup' });
     this.game.audio?.play('levelup');

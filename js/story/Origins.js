@@ -88,10 +88,31 @@ export class Origins {
     };
     show(0);
   }
+  // PLAY on the title screen: the same summoning and royal gifts as below, but the hero starts at the training
+  // meadow outside Aurelia's gate with a first fight in sight instead of a five-page audience.
+  quick(F, cls) {
+    const g = this.game, pl = g.player, M = this.exp.guide.meadow();
+    this.exp.guide.begin(false);
+    const wsub = WEAPON_TYPES[cls?.weapon] ? cls.weapon : 'sword', w = makeGear('weapon', wsub, 1, {}), a = makeGear('armor', 'chest', 1, {});
+    for (const it of [w, a]) { g.inventory.addGear(it, true); g.inventory.equip(it.uid); }
+    g.inventory.add('potion_hp', 3, true);
+    if (F) F.d.h.seraphina.met = true;
+    this.place();                                                       // royal guest pass
+    if (M) {
+      const RU = this.exp.rules; RU.d.visitor[M.city.key] = RU.clock + 3600; RU.setPortcullis(M.city, true);   // the Crown's guest may walk in and out of the capital
+      pl.pos.copy(M.at); pl.facing = M.face; pl.vel?.set(0, 0, 0); g.rig.snapBehind(pl.facing); g.party?.teleportAll?.(pl.pos);
+      this.exp.guide.spawnDummies(M.mobs);
+    }
+    g.fx.ring(pl.pos, 0xffd36a, 7, 1.2); g.fx.pillar(pl.pos, 0xffd36a, 2.5, 40, 1.4);
+    this.exp.banner('✨ SUMMONED TO ASTRAEA', 'THE MEADOWS OF AURELIA', '#ffd36a');
+    g.state.save({ world: { x: pl.pos.x, z: pl.pos.z, time: g.sky.time } });
+  }
   play() {
     const g = this.game, pl = g.player, o = this.origin, F = this.exp.fates, cls = CLASSES[pl.profile.classId];
     if (this.done || !ORIGINS[o]) return;
     this.exp.d.introDone = true;
+    this.exp.guide?.begin(['royal', 'noble', 'celestia'].includes(o));
+    if (this.exp.setup.quick && o === 'royal') return this.quick(F, cls);
     this.place();
     const ring = (c, r = 6) => { g.fx.ring(pl.pos, c, r, 1.2); g.fx.pillar(pl.pos, c, 2.5, 40, 1.4); g.particles.burst({ pos: pl.pos.clone().setY(pl.pos.y + 1), count: 40, color: c, color2: 0xffffff, speed: 6, up: 6, life: 1.2, size: 0.6, shape: 1 }); };
     const gear = (sub) => { const w = makeGear('weapon', sub, 1, {}); g.inventory.addGear(w, true); if (!g.inventory.d.equip.weapon) g.inventory.equip(w.uid); return w; };

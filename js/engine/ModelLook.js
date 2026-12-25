@@ -40,11 +40,11 @@ export class ModelLook {
   }
   patchMenus() {
     const M = this.game.ui.menu, st = M.showTitle.bind(M), op = M.open.bind(M);
-    M.showTitle = (...a) => { st(...a); const q = M.title.querySelector('.title-foot'); if (q && !M.title.querySelector('.look-seg')) { q.insertAdjacentHTML('beforebegin', `<div class="row" style="justify-content:center;margin-top:6px"><span class="muted" style="font-size:12px">Character look:</span>${this.seg()}</div>`); this.bindSeg(M.title); } };
+    M.showTitle = (...a) => { st(...a); const q = M.title.querySelector('.title-opts'); if (q && !M.title.querySelector('.look-seg')) { q.insertAdjacentHTML('beforeend', `<div class="row" style="justify-content:center;margin-top:6px"><span class="muted" style="font-size:12px">Character look:</span>${this.seg()}</div>`); this.bindSeg(M.title); } };
     M.open = (...a) => {
       op(...a);
       const ed = [...(M.pause?.querySelectorAll('.setting') || [])].find((x) => x.textContent.includes('Edition'));
-      if (ed && !M.pause.querySelector('.look-seg')) { ed.insertAdjacentHTML('afterend', `<div class="setting"><span>Character Look</span>${this.seg()}</div>${this.on ? `<div class="muted" style="font-size:10.5px">${CREDITS}</div>` : ''}`); this.bindSeg(M.pause); }
+      if (ed && !M.pause.querySelector('.look-seg')) { ed.insertAdjacentHTML('afterend', `<div class="setting"><span>Character Look</span>${this.seg()}</div>${this.on ? `<div class="muted" style="font-size:11px">${CREDITS}</div>` : ''}`); this.bindSeg(M.pause); }
     };
   }
 
