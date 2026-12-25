@@ -56,6 +56,9 @@ export class Tournament {
     g.military.sync();
     for (const e of g.world.entities) if (e.team === 'enemy' && e.pos.distanceTo(pl.pos) < 70 && !e.isBoss) { e.alive = false; e.removeMe = true; }
     const foes = [], partners = [];
+    // the match is live from here on: the Colosseum lies inside Aurelia's safe zone, where nothing may spawn
+    // unless a match is running (WorldRules.exempt)
+    this.active = { mode, idx, foes, partners, t: 0, countdown: 3 };
     const lvlBase = Math.max(pl.level, 1);
     if (mode === 'duel') {
       const C = CHAMPIONS[idx];
@@ -70,26 +73,35 @@ export class Tournament {
       for (const e of g.party.ents.values()) { e.pos.set(c.x + (i++ ? 6 : -6), pl.pos.y, c.z + 16); partners.push(e); }
       while (partners.length < 2) { const al = new Ally(g.world, new THREE.Vector3(c.x + (partners.length ? 6 : -6), pl.pos.y, c.z + 16), partners.length); g.world.add(al); al.tourney = true; partners.push(al); }
     }
+    if (foes.includes(null)) {   // a champion could not enter: call the match off and give the party back
+      this.active.foes = foes.filter(Boolean); this.cancel();
+      bus.emit('toast', { text: 'The Tournament is postponed. Please try again in a moment.' }); return;
+    }
     for (const f of foes) { f.status.set('stun', { t: 3, power: 1, src: null, acc: 0 }); f.home = new THREE.Vector3(c.x, 0, c.z); }
-    this.active = { mode, idx, foes, partners, t: 0, countdown: 3 };
     bus.emit('bossIntro', { name: mode === 'duel' ? `VS ${CHAMPIONS[idx].name}` : `VS ${TEAMS[idx].name}`, title: mode === 'duel' ? `ROYAL TOURNAMENT · RANKED DUEL ${idx + 1}/${CHAMPIONS.length}` : `ROYAL TOURNAMENT · 3v3 TEAM BATTLE ${idx + 1}/${TEAMS.length}`, color: '#ffd36a' });
     g.audio.play('roar');
   }
   spawnChamp(key, x, z, lvl) {
     const e = this.game.spawner.spawnEnemy(key, new THREE.Vector3(x, 0, z), lvl);
+    if (!e) return null;
     e.tourney = true; e.facing = 0;
     e.name = `${ENEMY_TYPES[key].name} 〔${ENEMY_TYPES[key].title.replace('Champion of ', '')}〕`;
     return e;
   }
   onPlayerDown() { if (!this.active) return false; this.end(false); return true; }
-  end(win) {
+  // clear the ring and hand back the companions, pet and squads stashed at the start
+  cancel() {
     const g = this.game, A = this.active;
-    if (!A) return;
     this.active = null;
     for (const f of A.foes) if (f.alive) { f.alive = false; f.removeMe = true; }
     for (const p of A.partners) if (p.tourney) p.removeMe = true;
     g.party.d.active = this.stash.party; g.party.d.activePet = this.stash.pet; g.party.sync();
     g.kingdom.d.squads.forEach((s, i) => { if (this.stash.squads[i]) s.mode = this.stash.squads[i]; });
+  }
+  end(win) {
+    const g = this.game, A = this.active;
+    if (!A) return;
+    this.cancel();
     const pl = g.player;
     if (!pl.alive) { pl.alive = true; }
     pl.hp = Math.max(pl.hp, pl.maxHp * 0.5);
